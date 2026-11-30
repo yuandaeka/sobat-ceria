@@ -69,14 +69,14 @@ const ROLE_CONFIGS: Record<RegisterableRole, RoleConfig> = {
 };
 
 const WIZARD_STEPS = [
-  { num: 1, title: 'Identitas' },
-  { num: 2, title: 'Profil' },
-  { num: 3, title: 'Final' },
+  { num: 1, title: 'Data Diri' },
+  { num: 2, title: 'Detail' },
+  { num: 3, title: 'Akun & Kirim' },
   { num: 4, title: 'Approve' },
 ];
 
 export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegisterModalProps) {
-  // Step state: 1 = Identitas, 2 = Kualifikasi & Profil, 3 = Review & Kirim, 4 = Menunggu Approve Admin
+  // Step state: 1 = Data Diri, 2 = Detail Kualifikasi, 3 = Buat Akun (Email & Password) & Final, 4 = Menunggu Approve Admin
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [showPassword, setShowPassword] = useState(false);
   const [agreed, setAgreed] = useState(true);
@@ -127,8 +127,50 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
 
   const validateStep1 = (): boolean => {
     setErrorMessage(null);
-    if (!fullName.trim() || !phone.trim() || !email.trim() || !password.trim()) {
-      setErrorMessage('Harap lengkapi semua data identitas utama (Nama, WhatsApp, Email, & Password).');
+    if (!fullName.trim() || !phone.trim()) {
+      setErrorMessage('Harap lengkapi Nama Lengkap dan Nomor WhatsApp Aktif Anda.');
+      return false;
+    }
+    if (role === 'volunteer' && !city.trim()) {
+      setErrorMessage('Harap isi domisili / kota asal Anda.');
+      return false;
+    }
+    if (role === 'teacher' && !education.trim()) {
+      setErrorMessage('Harap isi pendidikan terakhir / jurusan Anda.');
+      return false;
+    }
+    if (role === 'collaboration' && !institutionName.trim()) {
+      setErrorMessage('Harap isi nama instansi / lembaga / komunitas Anda.');
+      return false;
+    }
+    if (role === 'partner' && !brandName.trim()) {
+      setErrorMessage('Harap isi nama brand / klinik / sekolah Anda.');
+      return false;
+    }
+    return true;
+  };
+
+  const validateStep2 = (): boolean => {
+    setErrorMessage(null);
+    if (role === 'teacher' && !specialization.trim()) {
+      setErrorMessage('Harap isi bidang spesialisasi ajar Anda.');
+      return false;
+    }
+    if (role === 'collaboration' && !projectType.trim()) {
+      setErrorMessage('Harap isi bentuk kolaborasi yang ditawarkan.');
+      return false;
+    }
+    if (role === 'partner' && !businessType.trim()) {
+      setErrorMessage('Harap isi jenis kemitraan yang diinginkan.');
+      return false;
+    }
+    return true;
+  };
+
+  const validateStep3 = (): boolean => {
+    setErrorMessage(null);
+    if (!email.trim() || !password.trim()) {
+      setErrorMessage('Harap buat Alamat Email dan Kata Sandi (Password) untuk akun login Anda.');
       return false;
     }
     if (!email.includes('@') || !email.includes('.')) {
@@ -139,25 +181,8 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
       setErrorMessage('Password minimal terdiri dari 6 karakter.');
       return false;
     }
-    return true;
-  };
-
-  const validateStep2 = (): boolean => {
-    setErrorMessage(null);
-    if (role === 'volunteer' && !city.trim()) {
-      setErrorMessage('Harap isi domisili / kota asal Anda.');
-      return false;
-    }
-    if (role === 'teacher' && (!specialization.trim() || !education.trim())) {
-      setErrorMessage('Harap isi pendidikan terakhir & bidang spesialisasi ajar.');
-      return false;
-    }
-    if (role === 'collaboration' && (!institutionName.trim() || !projectType.trim())) {
-      setErrorMessage('Harap isi nama instansi/komunitas dan bentuk kolaborasi.');
-      return false;
-    }
-    if (role === 'partner' && (!brandName.trim() || !businessType.trim())) {
-      setErrorMessage('Harap isi nama brand/klinik/sekolah dan jenis kemitraan.');
+    if (!agreed) {
+      setErrorMessage('Harap centang pernyataan kebenaran data sebelum mengirim formulir.');
       return false;
     }
     return true;
@@ -186,8 +211,7 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
       setStep(2);
       return;
     }
-    if (!agreed) {
-      setErrorMessage('Harap centang pernyataan kebenaran data sebelum mengirim formulir.');
+    if (!validateStep3()) {
       return;
     }
 
@@ -352,12 +376,12 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
               </View>
             ) : null}
 
-            {/* ========== TAHAP 1: IDENTITAS AKUN UTAMA ========== */}
+            {/* ========== TAHAP 1: DATA DIRI & PROFIL DASAR ========== */}
             {step === 1 && (
               <View className="flex-col gap-4">
                 <View>
                   <Text className="text-[11px] font-black uppercase tracking-wider mb-1" style={{ color: config.color }}>
-                    Tahap 1 dari 3 • Identitas Akun Utama
+                    Tahap 1 dari 3 • Data Diri {config.label}
                   </Text>
                   <Text className="text-xs text-gray-500 font-medium leading-relaxed">
                     {config.description}
@@ -378,84 +402,19 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
                     />
                   </View>
 
-                  <View className="flex-row gap-3" style={{ flexWrap: 'wrap' }}>
-                    <View className="flex-1" style={{ minWidth: 200 }}>
-                      <Text className="text-xs font-bold text-gray-700 mb-1">Nomor WhatsApp Aktif *</Text>
-                      <TextInput
-                        value={phone}
-                        onChangeText={setPhone}
-                        keyboardType="phone-pad"
-                        placeholder="08123456789"
-                        placeholderTextColor="#9CA3AF"
-                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
-                      />
-                    </View>
-                    <View className="flex-1" style={{ minWidth: 200 }}>
-                      <Text className="text-xs font-bold text-gray-700 mb-1">Alamat Email *</Text>
-                      <TextInput
-                        value={email}
-                        onChangeText={setEmail}
-                        keyboardType="email-address"
-                        autoCapitalize="none"
-                        placeholder="email@anda.com"
-                        placeholderTextColor="#9CA3AF"
-                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
-                      />
-                    </View>
-                  </View>
-
                   <View>
-                    <Text className="text-xs font-bold text-gray-700 mb-1">Kata Sandi (Password) *</Text>
-                    <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-3.5">
-                      <TextInput
-                        value={password}
-                        onChangeText={setPassword}
-                        secureTextEntry={!showPassword}
-                        placeholder="Minimal 6 karakter (digunakan saat login nanti)"
-                        placeholderTextColor="#9CA3AF"
-                        className="flex-1 py-2.5 text-xs text-gray-800 font-medium"
-                      />
-                      <TouchableOpacity onPress={() => setShowPassword((prev) => !prev)} className="pl-2 py-2">
-                        <Feather name={showPassword ? 'eye-off' : 'eye'} size={15} color="#64748B" />
-                      </TouchableOpacity>
-                    </View>
+                    <Text className="text-xs font-bold text-gray-700 mb-1">Nomor WhatsApp Aktif *</Text>
+                    <TextInput
+                      value={phone}
+                      onChangeText={setPhone}
+                      keyboardType="phone-pad"
+                      placeholder="08123456789"
+                      placeholderTextColor="#9CA3AF"
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
+                    />
                   </View>
-                </View>
 
-                <View className="flex-row gap-3 pt-3">
-                  <TouchableOpacity
-                    onPress={handleResetAndClose}
-                    className="px-5 py-3.5 rounded-full border border-gray-200 items-center justify-center"
-                  >
-                    <Text className="text-gray-600 text-xs font-bold">Batal</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={handleNext}
-                    className="flex-1 py-3.5 rounded-full items-center justify-center shadow-md flex-row gap-2"
-                    style={{ backgroundColor: config.color }}
-                  >
-                    <Text className="text-white text-xs font-black">Lanjut ke Tahap 2</Text>
-                    <Feather name="arrow-right" size={14} color="#FFFFFF" />
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-
-            {/* ========== TAHAP 2: DATA KUALIFIKASI & PROFIL ROLE ========== */}
-            {step === 2 && (
-              <View className="flex-col gap-4">
-                <View>
-                  <Text className="text-[11px] font-black uppercase tracking-wider mb-1" style={{ color: config.color }}>
-                    Tahap 2 dari 3 • Data Kualifikasi & Profil {config.label}
-                  </Text>
-                  <Text className="text-xs text-gray-500 font-medium">
-                    Lengkapi informasi profil Anda agar tim Admin Sobat Ceria dapat memverifikasi dengan cepat.
-                  </Text>
-                </View>
-
-                {/* Form Spesifik Volunteer */}
-                {role === 'volunteer' && (
-                  <View className="flex-col gap-3.5">
+                  {role === 'volunteer' && (
                     <View className="flex-row gap-3" style={{ flexWrap: 'wrap' }}>
                       <View className="flex-1" style={{ minWidth: 200 }}>
                         <Text className="text-xs font-bold text-gray-700 mb-1">Domisili / Kota Asal *</Text>
@@ -478,37 +437,9 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
                         />
                       </View>
                     </View>
+                  )}
 
-                    <View>
-                      <Text className="text-xs font-bold text-gray-700 mb-1">Ketersediaan Waktu Pendampingan</Text>
-                      <TextInput
-                        value={availability}
-                        onChangeText={setAvailability}
-                        placeholder="Contoh: Sabtu & Minggu, Hari Libur"
-                        placeholderTextColor="#9CA3AF"
-                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
-                      />
-                    </View>
-
-                    <View>
-                      <Text className="text-xs font-bold text-gray-700 mb-1">Motivasi Bergabung (Singkat)</Text>
-                      <TextInput
-                        value={motivation}
-                        onChangeText={setMotivation}
-                        multiline
-                        numberOfLines={3}
-                        placeholder="Ceritakan ketertarikan Anda mendampingi anak-anak..."
-                        placeholderTextColor="#9CA3AF"
-                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
-                        style={{ minHeight: 80, textAlignVertical: 'top' }}
-                      />
-                    </View>
-                  </View>
-                )}
-
-                {/* Form Spesifik Tutor / Guru */}
-                {role === 'teacher' && (
-                  <View className="flex-col gap-3.5">
+                  {role === 'teacher' && (
                     <View className="flex-row gap-3" style={{ flexWrap: 'wrap' }}>
                       <View className="flex-1" style={{ minWidth: 200 }}>
                         <Text className="text-xs font-bold text-gray-700 mb-1">Pendidikan Terakhir / Jurusan *</Text>
@@ -532,7 +463,99 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
                         />
                       </View>
                     </View>
+                  )}
 
+                  {role === 'collaboration' && (
+                    <View>
+                      <Text className="text-xs font-bold text-gray-700 mb-1">Nama Instansi / Lembaga / Komunitas *</Text>
+                      <TextInput
+                        value={institutionName}
+                        onChangeText={setInstitutionName}
+                        placeholder="Contoh: Komunitas Ibu Cerdas / Universitas X"
+                        placeholderTextColor="#9CA3AF"
+                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
+                      />
+                    </View>
+                  )}
+
+                  {role === 'partner' && (
+                    <View>
+                      <Text className="text-xs font-bold text-gray-700 mb-1">Nama Brand / Usaha / Klinik / Sekolah *</Text>
+                      <TextInput
+                        value={brandName}
+                        onChangeText={setBrandName}
+                        placeholder="Contoh: Klinik Tumbuh Kembang Sehat / TK Mutiara"
+                        placeholderTextColor="#9CA3AF"
+                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
+                      />
+                    </View>
+                  )}
+                </View>
+
+                <View className="flex-row gap-3 pt-3">
+                  <TouchableOpacity
+                    onPress={handleResetAndClose}
+                    className="px-5 py-3.5 rounded-full border border-gray-200 items-center justify-center"
+                  >
+                    <Text className="text-gray-600 text-xs font-bold">Batal</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={handleNext}
+                    className="flex-1 py-3.5 rounded-full items-center justify-center shadow-md flex-row gap-2"
+                    style={{ backgroundColor: config.color }}
+                  >
+                    <Text className="text-white text-xs font-black">Lanjut ke Tahap 2</Text>
+                    <Feather name="arrow-right" size={14} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
+            {/* ========== TAHAP 2: DETAIL KUALIFIKASI & RENCANA ========== */}
+            {step === 2 && (
+              <View className="flex-col gap-4">
+                <View>
+                  <Text className="text-[11px] font-black uppercase tracking-wider mb-1" style={{ color: config.color }}>
+                    Tahap 2 dari 3 • Detail & Kualifikasi {config.label}
+                  </Text>
+                  <Text className="text-xs text-gray-500 font-medium">
+                    Ceritakan detail kualifikasi atau rencana bergabung Anda agar tim Sobat Ceria mudah melakukan review.
+                  </Text>
+                </View>
+
+                {/* Form Spesifik Volunteer */}
+                {role === 'volunteer' && (
+                  <View className="flex-col gap-3.5">
+                    <View>
+                      <Text className="text-xs font-bold text-gray-700 mb-1">Ketersediaan Waktu Pendampingan</Text>
+                      <TextInput
+                        value={availability}
+                        onChangeText={setAvailability}
+                        placeholder="Contoh: Sabtu & Minggu, Hari Libur"
+                        placeholderTextColor="#9CA3AF"
+                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
+                      />
+                    </View>
+
+                    <View>
+                      <Text className="text-xs font-bold text-gray-700 mb-1">Motivasi Bergabung (Singkat)</Text>
+                      <TextInput
+                        value={motivation}
+                        onChangeText={setMotivation}
+                        multiline
+                        numberOfLines={4}
+                        placeholder="Ceritakan ketertarikan Anda mendampingi anak-anak..."
+                        placeholderTextColor="#9CA3AF"
+                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
+                        style={{ minHeight: 96, textAlignVertical: 'top' }}
+                      />
+                    </View>
+                  </View>
+                )}
+
+                {/* Form Spesifik Tutor / Guru */}
+                {role === 'teacher' && (
+                  <View className="flex-col gap-3.5">
                     <View>
                       <Text className="text-xs font-bold text-gray-700 mb-1">Bidang Spesialisasi Ajar *</Text>
                       <TextInput
@@ -550,11 +573,11 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
                         value={teacherNotes}
                         onChangeText={setTeacherNotes}
                         multiline
-                        numberOfLines={3}
+                        numberOfLines={4}
                         placeholder="Pengalaman mengajar di TK / sertifikasi Montessori..."
                         placeholderTextColor="#9CA3AF"
                         className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
-                        style={{ minHeight: 80, textAlignVertical: 'top' }}
+                        style={{ minHeight: 96, textAlignVertical: 'top' }}
                       />
                     </View>
                   </View>
@@ -563,17 +586,6 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
                 {/* Form Spesifik Collaboration */}
                 {role === 'collaboration' && (
                   <View className="flex-col gap-3.5">
-                    <View>
-                      <Text className="text-xs font-bold text-gray-700 mb-1">Nama Instansi / Lembaga / Komunitas *</Text>
-                      <TextInput
-                        value={institutionName}
-                        onChangeText={setInstitutionName}
-                        placeholder="Contoh: Komunitas Ibu Cerdas / Universitas X"
-                        placeholderTextColor="#9CA3AF"
-                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
-                      />
-                    </View>
-
                     <View>
                       <Text className="text-xs font-bold text-gray-700 mb-1">Bentuk Kolaborasi yang Ditawarkan *</Text>
                       <TextInput
@@ -591,11 +603,11 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
                         value={proposalNote}
                         onChangeText={setProposalNote}
                         multiline
-                        numberOfLines={3}
+                        numberOfLines={4}
                         placeholder="Tuliskan gambaran singkat rencana kolaborasi..."
                         placeholderTextColor="#9CA3AF"
                         className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
-                        style={{ minHeight: 80, textAlignVertical: 'top' }}
+                        style={{ minHeight: 96, textAlignVertical: 'top' }}
                       />
                     </View>
                   </View>
@@ -604,17 +616,6 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
                 {/* Form Spesifik Partner */}
                 {role === 'partner' && (
                   <View className="flex-col gap-3.5">
-                    <View>
-                      <Text className="text-xs font-bold text-gray-700 mb-1">Nama Brand / Usaha / Klinik / Sekolah *</Text>
-                      <TextInput
-                        value={brandName}
-                        onChangeText={setBrandName}
-                        placeholder="Contoh: Klinik Tumbuh Kembang Sehat / TK Mutiara"
-                        placeholderTextColor="#9CA3AF"
-                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
-                      />
-                    </View>
-
                     <View>
                       <Text className="text-xs font-bold text-gray-700 mb-1">Jenis Kemitraan *</Text>
                       <TextInput
@@ -652,33 +653,72 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
                     className="flex-1 py-3.5 rounded-full items-center justify-center shadow-md flex-row gap-2"
                     style={{ backgroundColor: config.color }}
                   >
-                    <Text className="text-white text-xs font-black">Lanjut ke Ringkasan Final</Text>
+                    <Text className="text-white text-xs font-black">Lanjut Buat Akun</Text>
                     <Feather name="arrow-right" size={14} color="#FFFFFF" />
                   </TouchableOpacity>
                 </View>
               </View>
             )}
 
-            {/* ========== TAHAP 3: RINGKASAN FINAL & KONFIRMASI KIRIM ========== */}
+            {/* ========== TAHAP 3: BUAT AKUN LOGIN (EMAIL & PASSWORD) & FINAL ========== */}
             {step === 3 && (
               <View className="flex-col gap-4">
                 <View>
                   <Text className="text-[11px] font-black uppercase tracking-wider mb-1" style={{ color: config.color }}>
-                    Tahap 3 dari 3 • Konfirmasi Data Final
+                    Tahap 3 dari 3 • Buat Akun Login & Kirim
                   </Text>
                   <Text className="text-xs text-gray-500 font-medium">
-                    Periksa kembali seluruh data Anda sebelum dikirim untuk review & persetujuan Admin.
+                    Langkah terakhir! Buat email & kata sandi yang akan Anda pakai untuk login setelah disetujui Admin.
                   </Text>
                 </View>
 
-                {/* Ringkasan Identitas */}
+                {/* Form Akun Login */}
+                <View className="flex-col gap-3">
+                  <View>
+                    <Text className="text-xs font-bold text-gray-700 mb-1">Alamat Email Akun *</Text>
+                    <TextInput
+                      value={email}
+                      onChangeText={setEmail}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      placeholder="email@anda.com"
+                      placeholderTextColor="#9CA3AF"
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 font-medium"
+                    />
+                  </View>
+
+                  <View>
+                    <Text className="text-xs font-bold text-gray-700 mb-1">Buat Kata Sandi (Password) *</Text>
+                    <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-3.5">
+                      <TextInput
+                        value={password}
+                        onChangeText={setPassword}
+                        secureTextEntry={!showPassword}
+                        placeholder="Minimal 6 karakter"
+                        placeholderTextColor="#9CA3AF"
+                        className="flex-1 py-2.5 text-xs text-gray-800 font-medium"
+                      />
+                      <TouchableOpacity onPress={() => setShowPassword((prev) => !prev)} className="pl-2 py-2">
+                        <Feather name={showPassword ? 'eye-off' : 'eye'} size={15} color="#64748B" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+
+                {/* Ringkasan Data yang Sudah Diisi */}
                 <View className="bg-[#FAF6F0] rounded-2xl p-4 border border-gray-200/70">
-                  <View className="flex-row items-center justify-between mb-2.5">
-                    <Text className="text-[11px] font-black text-[#162E5C] uppercase tracking-wider">1. Identitas Akun</Text>
-                    <TouchableOpacity onPress={() => setStep(1)} className="flex-row items-center gap-1">
-                      <Feather name="edit-2" size={11} color={config.color} />
-                      <Text className="text-[11px] font-bold" style={{ color: config.color }}>Ubah</Text>
-                    </TouchableOpacity>
+                  <View className="flex-row items-center justify-between mb-2">
+                    <Text className="text-[11px] font-black text-[#162E5C] uppercase tracking-wider">
+                      Ringkasan Data ({config.label})
+                    </Text>
+                    <View className="flex-row items-center gap-3">
+                      <TouchableOpacity onPress={() => setStep(1)}>
+                        <Text className="text-[10px] font-bold" style={{ color: config.color }}>Ubah Tahap 1</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => setStep(2)}>
+                        <Text className="text-[10px] font-bold" style={{ color: config.color }}>Ubah Tahap 2</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                   <View className="flex-col gap-1.5">
                     <View className="flex-row justify-between gap-2">
@@ -689,29 +729,6 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
                       <Text className="text-xs text-gray-500">WhatsApp</Text>
                       <Text className="text-xs font-bold text-[#162E5C] text-right flex-1">{phone}</Text>
                     </View>
-                    <View className="flex-row justify-between gap-2">
-                      <Text className="text-xs text-gray-500">Email</Text>
-                      <Text className="text-xs font-bold text-[#162E5C] text-right flex-1">{email}</Text>
-                    </View>
-                    <View className="flex-row justify-between gap-2">
-                      <Text className="text-xs text-gray-500">Peran</Text>
-                      <Text className="text-xs font-black text-right flex-1" style={{ color: config.color }}>{config.label}</Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Ringkasan Profil Role */}
-                <View className="bg-[#FAF6F0] rounded-2xl p-4 border border-gray-200/70">
-                  <View className="flex-row items-center justify-between mb-2.5">
-                    <Text className="text-[11px] font-black text-[#162E5C] uppercase tracking-wider">
-                      2. Profil {config.label}
-                    </Text>
-                    <TouchableOpacity onPress={() => setStep(2)} className="flex-row items-center gap-1">
-                      <Feather name="edit-2" size={11} color={config.color} />
-                      <Text className="text-[11px] font-bold" style={{ color: config.color }}>Ubah</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <View className="flex-col gap-1.5">
                     {getSummaryRows().map((row) => (
                       <View key={row.label} className="flex-row justify-between gap-2">
                         <Text className="text-xs text-gray-500">{row.label}</Text>
@@ -736,7 +753,7 @@ export default function RoleRegisterModal({ role, onClose, onSuccess }: RoleRegi
                     {agreed && <Feather name="check" size={12} color="#FFFFFF" />}
                   </View>
                   <Text className="text-[11px] text-gray-600 font-medium leading-relaxed flex-1">
-                    Saya menyatakan data di atas benar dan bersedia menunggu proses verifikasi & persetujuan (approval) dari Tim Admin Sobat Ceria.
+                    Saya menyatakan data di atas benar dan siap menunggu proses persetujuan (approve) dari Tim Admin Sobat Ceria.
                   </Text>
                 </TouchableOpacity>
 
