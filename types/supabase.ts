@@ -621,6 +621,228 @@ export interface Database {
         };
         Relationships: [];
       };
+      partner_leads: {
+        Row: {
+          id: string;
+          partner_id: string | null;
+          partner_name: string;
+          lead_name: string;
+          contact: string;
+          program: string;
+          status: string;
+          estimated_value: number;
+          commission_rate: number;
+          commission_status: string;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          partner_id?: string | null;
+          partner_name?: string;
+          lead_name: string;
+          contact?: string;
+          program?: string;
+          status?: string;
+          estimated_value?: number;
+          commission_rate?: number;
+          commission_status?: string;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          partner_id?: string | null;
+          partner_name?: string;
+          lead_name?: string;
+          contact?: string;
+          program?: string;
+          status?: string;
+          estimated_value?: number;
+          commission_rate?: number;
+          commission_status?: string;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      collab_projects: {
+        Row: {
+          id: string;
+          owner_id: string | null;
+          owner_name: string;
+          title: string;
+          partner_institution: string;
+          progress: number;
+          status: string;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id?: string | null;
+          owner_name?: string;
+          title: string;
+          partner_institution?: string;
+          progress?: number;
+          status?: string;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_id?: string | null;
+          owner_name?: string;
+          title?: string;
+          partner_institution?: string;
+          progress?: number;
+          status?: string;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      collab_agendas: {
+        Row: {
+          id: string;
+          owner_id: string | null;
+          owner_name: string;
+          title: string;
+          agenda_date: string;
+          time_slot: string;
+          location: string;
+          status: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id?: string | null;
+          owner_name?: string;
+          title: string;
+          agenda_date: string;
+          time_slot?: string;
+          location?: string;
+          status?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_id?: string | null;
+          owner_name?: string;
+          title?: string;
+          agenda_date?: string;
+          time_slot?: string;
+          location?: string;
+          status?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      collab_mous: {
+        Row: {
+          id: string;
+          owner_id: string | null;
+          owner_name: string;
+          title: string;
+          party_name: string;
+          signed_date: string;
+          status: string;
+          file_url: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id?: string | null;
+          owner_name?: string;
+          title: string;
+          party_name?: string;
+          signed_date: string;
+          status?: string;
+          file_url?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_id?: string | null;
+          owner_name?: string;
+          title?: string;
+          party_name?: string;
+          signed_date?: string;
+          status?: string;
+          file_url?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      collab_team_members: {
+        Row: {
+          id: string;
+          owner_id: string | null;
+          name: string;
+          role_title: string;
+          division: string;
+          contact: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id?: string | null;
+          name: string;
+          role_title?: string;
+          division?: string;
+          contact?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_id?: string | null;
+          name?: string;
+          role_title?: string;
+          division?: string;
+          contact?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      shared_documents: {
+        Row: {
+          id: string;
+          owner_id: string | null;
+          owner_name: string;
+          scope: string;
+          title: string;
+          category: string;
+          file_type: string;
+          file_size: string;
+          file_url: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id?: string | null;
+          owner_name?: string;
+          scope?: string;
+          title: string;
+          category?: string;
+          file_type?: string;
+          file_size?: string;
+          file_url?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_id?: string | null;
+          owner_name?: string;
+          scope?: string;
+          title?: string;
+          category?: string;
+          file_type?: string;
+          file_size?: string;
+          file_url?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

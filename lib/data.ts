@@ -907,3 +907,340 @@ export async function uploadVolunteerMedia(file: Blob, originalFileName = 'doc.j
   if (!data?.publicUrl) throw new Error('Gagal mendapatkan URL publik media dokumentasi.');
   return data.publicUrl;
 }
+
+// ============ PARTNER: LEADS & KOMISI ============
+
+export interface PartnerLeadData {
+  id: string;
+  partner_id: string | null;
+  partner_name: string;
+  lead_name: string;
+  contact: string;
+  program: string;
+  status: string;
+  estimated_value: number;
+  commission_rate: number;
+  commission_status: string;
+  notes: string | null;
+  created_at: string;
+}
+
+export async function fetchPartnerLeads(partnerId?: string): Promise<PartnerLeadData[]> {
+  let query = supabase.from('partner_leads').select('*').order('created_at', { ascending: false });
+  if (partnerId) {
+    query = query.or(`partner_id.eq.${partnerId},partner_id.is.null`);
+  }
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []) as PartnerLeadData[];
+}
+
+export async function createPartnerLead(payload: {
+  partnerId?: string | null;
+  partnerName: string;
+  leadName: string;
+  contact: string;
+  program: string;
+  status?: string;
+  estimatedValue: number;
+  commissionRate?: number;
+  notes?: string;
+}) {
+  const { error } = await supabase.from('partner_leads').insert({
+    partner_id: payload.partnerId || null,
+    partner_name: payload.partnerName.trim(),
+    lead_name: payload.leadName.trim(),
+    contact: payload.contact.trim(),
+    program: payload.program.trim(),
+    status: payload.status || 'Baru',
+    estimated_value: Number(payload.estimatedValue) || 0,
+    commission_rate: Number(payload.commissionRate) || 15,
+    commission_status: 'Diproses',
+    notes: payload.notes?.trim() || '',
+  });
+  if (error) throw error;
+}
+
+export async function updatePartnerLead(
+  id: string,
+  payload: Partial<{ status: string; commission_status: string; estimated_value: number; notes: string }>
+) {
+  const patch: { status?: string; commission_status?: string; estimated_value?: number; notes?: string } = {};
+  if (payload.status !== undefined) patch.status = payload.status;
+  if (payload.commission_status !== undefined) patch.commission_status = payload.commission_status;
+  if (payload.estimated_value !== undefined) patch.estimated_value = Number(payload.estimated_value) || 0;
+  if (payload.notes !== undefined) patch.notes = payload.notes;
+  const { error } = await supabase.from('partner_leads').update(patch).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deletePartnerLead(id: string) {
+  const { error } = await supabase.from('partner_leads').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ============ COLLABORATION: PROJECTS, AGENDAS, MOUS, TEAM ============
+
+export interface CollabProjectData {
+  id: string;
+  owner_id: string | null;
+  owner_name: string;
+  title: string;
+  partner_institution: string;
+  progress: number;
+  status: string;
+  notes: string | null;
+  created_at: string;
+}
+
+export async function fetchCollabProjects(): Promise<CollabProjectData[]> {
+  const { data, error } = await supabase.from('collab_projects').select('*').order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data || []) as CollabProjectData[];
+}
+
+export async function createCollabProject(payload: {
+  ownerId?: string | null;
+  ownerName: string;
+  title: string;
+  partnerInstitution: string;
+  progress?: number;
+  status?: string;
+  notes?: string;
+}) {
+  const { error } = await supabase.from('collab_projects').insert({
+    owner_id: payload.ownerId || null,
+    owner_name: payload.ownerName.trim(),
+    title: payload.title.trim(),
+    partner_institution: payload.partnerInstitution.trim(),
+    progress: Math.min(100, Math.max(0, Number(payload.progress) || 10)),
+    status: payload.status || 'Perencanaan',
+    notes: payload.notes?.trim() || '',
+  });
+  if (error) throw error;
+}
+
+export async function updateCollabProject(
+  id: string,
+  payload: Partial<{ progress: number; status: string; notes: string }>
+) {
+  const patch: { progress?: number; status?: string; notes?: string } = {};
+  if (payload.progress !== undefined) patch.progress = Math.min(100, Math.max(0, Number(payload.progress) || 0));
+  if (payload.status !== undefined) patch.status = payload.status;
+  if (payload.notes !== undefined) patch.notes = payload.notes;
+  const { error } = await supabase.from('collab_projects').update(patch).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteCollabProject(id: string) {
+  const { error } = await supabase.from('collab_projects').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export interface CollabAgendaData {
+  id: string;
+  owner_id: string | null;
+  owner_name: string;
+  title: string;
+  agenda_date: string;
+  time_slot: string;
+  location: string;
+  status: string;
+  created_at: string;
+}
+
+export async function fetchCollabAgendas(): Promise<CollabAgendaData[]> {
+  const { data, error } = await supabase.from('collab_agendas').select('*').order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data || []) as CollabAgendaData[];
+}
+
+export async function createCollabAgenda(payload: {
+  ownerId?: string | null;
+  ownerName: string;
+  title: string;
+  agendaDate: string;
+  timeSlot: string;
+  location: string;
+  status?: string;
+}) {
+  const { error } = await supabase.from('collab_agendas').insert({
+    owner_id: payload.ownerId || null,
+    owner_name: payload.ownerName.trim(),
+    title: payload.title.trim(),
+    agenda_date: payload.agendaDate.trim(),
+    time_slot: payload.timeSlot.trim() || '10.00 - 11.30',
+    location: payload.location.trim() || 'Online (Zoom)',
+    status: payload.status || 'Terjadwal',
+  });
+  if (error) throw error;
+}
+
+export async function updateCollabAgendaStatus(id: string, status: string) {
+  const { error } = await supabase.from('collab_agendas').update({ status }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteCollabAgenda(id: string) {
+  const { error } = await supabase.from('collab_agendas').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export interface CollabMouData {
+  id: string;
+  owner_id: string | null;
+  owner_name: string;
+  title: string;
+  party_name: string;
+  signed_date: string;
+  status: string;
+  file_url: string | null;
+  created_at: string;
+}
+
+export async function fetchCollabMous(): Promise<CollabMouData[]> {
+  const { data, error } = await supabase.from('collab_mous').select('*').order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data || []) as CollabMouData[];
+}
+
+export async function createCollabMou(payload: {
+  ownerId?: string | null;
+  ownerName: string;
+  title: string;
+  partyName: string;
+  signedDate: string;
+  status?: string;
+  fileUrl?: string | null;
+}) {
+  const { error } = await supabase.from('collab_mous').insert({
+    owner_id: payload.ownerId || null,
+    owner_name: payload.ownerName.trim(),
+    title: payload.title.trim(),
+    party_name: payload.partyName.trim(),
+    signed_date: payload.signedDate.trim(),
+    status: payload.status || 'Menunggu TTD',
+    file_url: payload.fileUrl?.trim() || null,
+  });
+  if (error) throw error;
+}
+
+export async function updateCollabMouStatus(id: string, status: string) {
+  const { error } = await supabase.from('collab_mous').update({ status }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteCollabMou(id: string) {
+  const { error } = await supabase.from('collab_mous').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export interface CollabTeamMemberData {
+  id: string;
+  owner_id: string | null;
+  name: string;
+  role_title: string;
+  division: string;
+  contact: string | null;
+  created_at: string;
+}
+
+export async function fetchCollabTeam(): Promise<CollabTeamMemberData[]> {
+  const { data, error } = await supabase.from('collab_team_members').select('*').order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data || []) as CollabTeamMemberData[];
+}
+
+export async function createCollabTeamMember(payload: {
+  ownerId?: string | null;
+  name: string;
+  roleTitle: string;
+  division: string;
+  contact?: string;
+}) {
+  const { error } = await supabase.from('collab_team_members').insert({
+    owner_id: payload.ownerId || null,
+    name: payload.name.trim(),
+    role_title: payload.roleTitle.trim() || 'Anggota Tim',
+    division: payload.division.trim() || 'Program',
+    contact: payload.contact?.trim() || '',
+  });
+  if (error) throw error;
+}
+
+export async function deleteCollabTeamMember(id: string) {
+  const { error } = await supabase.from('collab_team_members').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ============ SHARED DOCUMENTS (Partner Docs, Branding & Collab Docs) ============
+
+export interface SharedDocumentData {
+  id: string;
+  owner_id: string | null;
+  owner_name: string;
+  scope: 'partner_doc' | 'partner_branding' | 'collab_doc' | string;
+  title: string;
+  category: string;
+  file_type: string;
+  file_size: string;
+  file_url: string | null;
+  created_at: string;
+}
+
+export async function fetchSharedDocuments(scope: 'partner_doc' | 'partner_branding' | 'collab_doc'): Promise<SharedDocumentData[]> {
+  const { data, error } = await supabase
+    .from('shared_documents')
+    .select('*')
+    .eq('scope', scope)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data || []) as SharedDocumentData[];
+}
+
+export async function createSharedDocument(payload: {
+  ownerId?: string | null;
+  ownerName: string;
+  scope: 'partner_doc' | 'partner_branding' | 'collab_doc';
+  title: string;
+  category: string;
+  fileType: string;
+  fileSize?: string;
+  fileUrl?: string | null;
+}) {
+  const { error } = await supabase.from('shared_documents').insert({
+    owner_id: payload.ownerId || null,
+    owner_name: payload.ownerName.trim(),
+    scope: payload.scope,
+    title: payload.title.trim(),
+    category: payload.category.trim() || 'Dokumen',
+    file_type: payload.fileType.trim().toUpperCase() || 'PDF',
+    file_size: payload.fileSize?.trim() || '-',
+    file_url: payload.fileUrl?.trim() || null,
+  });
+  if (error) throw error;
+}
+
+export async function deleteSharedDocument(id: string) {
+  const { error } = await supabase.from('shared_documents').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function uploadSharedDocumentFile(file: Blob, originalFileName = 'document.pdf', folder = 'docs'): Promise<string> {
+  const ext = (originalFileName.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf';
+  const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const filePath = `${folder}/${safeName}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from('shared-docs')
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType: (file as any).type || 'application/octet-stream',
+    });
+
+  if (uploadError) throw uploadError;
+  const { data } = supabase.storage.from('shared-docs').getPublicUrl(filePath);
+  if (!data?.publicUrl) throw new Error('Gagal mendapatkan URL publik dokumen.');
+  return data.publicUrl;
+}
