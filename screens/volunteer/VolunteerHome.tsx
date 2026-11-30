@@ -1,13 +1,20 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { UserProfile } from '../../types';
+import {
+  fetchVolunteerSchedules,
+  fetchVolunteerAttendance,
+  fetchVolunteerDocs,
+  VolunteerScheduleData,
+  VolunteerAttendanceData,
+  VolunteerDocData,
+} from '../../lib/data';
 
-const TUGAS = [
-  { tugas: 'Pendamping Mini Stimulation', kelas: 'Mini Stimulation Class', tanggal: 'Sen 22 Agu', status: 'Selesai', active: false },
-  { tugas: 'Pendamping Science', kelas: 'Science Class', tanggal: 'Rab 24 Agu', status: 'Terjadwal', active: true },
-  { tugas: 'Dokumentasi Art & Craft', kelas: 'Art and Craft Class', tanggal: 'Kam 25 Agu', status: 'Terjadwal', active: false },
-  { tugas: 'Pendamping Cooking', kelas: 'Cooking Class', tanggal: 'Jum 26 Agu', status: 'Menunggu', active: false },
+const FALLBACK_TUGAS = [
+  { id: 'f1', tugas: 'Pendamping Mini Stimulation', kelas: 'Mini Stimulation Class', tanggal: 'Senin 09.00', status: 'Terjadwal', active: true },
+  { id: 'f2', tugas: 'Pendamping Science', kelas: 'Science Class', tanggal: 'Rabu 13.00', status: 'Terjadwal', active: false },
+  { id: 'f3', tugas: 'Dokumentasi Art & Craft', kelas: 'Art and Craft Class', tanggal: 'Kamis 10.00', status: 'Menunggu', active: false },
 ];
 
 const DAYS = [
@@ -34,6 +41,59 @@ export default function VolunteerHome({
   const name = user?.parentName || 'Kak Relawan';
   const initials = name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'V';
 
+  const [schedules, setSchedules] = useState<VolunteerScheduleData[]>([]);
+  const [attendance, setAttendance] = useState<VolunteerAttendanceData[]>([]);
+  const [docs, setDocs] = useState<VolunteerDocData[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    const loadAll = async () => {
+      try {
+        const [schData, attData, docData] = await Promise.all([
+          fetchVolunteerSchedules(user?.id).catch(() => [] as VolunteerScheduleData[]),
+          fetchVolunteerAttendance(user?.id).catch(() => [] as VolunteerAttendanceData[]),
+          fetchVolunteerDocs(user?.id).catch(() => [] as VolunteerDocData[]),
+        ]);
+        setSchedules(schData);
+        setAttendance(attData);
+        setDocs(docData);
+      } catch {
+        // graceful fallback
+      }
+    };
+    loadAll();
+  }, [user?.id]);
+
+  const totalHours = attendance.reduce((sum, a) => sum + Number(a.hours || 0), 0);
+  const totalSessions = attendance.length;
+  const totalPoints = attendance.reduce((sum, a) => sum + Number(a.points_earned || 20), 0) + docs.length * 15;
+  const unlockedBadges =
+    (totalSessions >= 1 ? 1 : 0) +
+    (totalSessions >= 5 ? 1 : 0) +
+    (docs.length >= 3 ? 1 : 0) +
+    (totalPoints >= 150 ? 1 : 0) +
+    (totalSessions >= 15 ? 1 : 0) +
+    (totalPoints >= 500 ? 1 : 0);
+
+  const taskRows = schedules.length > 0
+    ? schedules.slice(0, 6).map((s, idx) => ({
+        id: s.id,
+        tugas: s.task_title,
+        kelas: s.course_title || 'Program Sobat Ceria',
+        tanggal: s.session_date,
+        status: s.status,
+        active: idx === 0 && s.status !== 'Selesai',
+      }))
+    : FALLBACK_TUGAS;
+
+  const filteredTasks = taskRows.filter(
+    (t) =>
+      t.tugas.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      t.kelas.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const upcomingCount = schedules.filter((s) => s.status !== 'Selesai').length;
+
   return (
     <View className="flex-1 flex-row">
       {/* ===== MAIN CANVAS ===== */}
@@ -43,10 +103,12 @@ export default function VolunteerHome({
         showsVerticalScrollIndicator={false}
       >
         {/* Top Action Bar */}
-        <View className="flex-row items-center gap-3 mb-5">
-          <View className="flex-1 flex-row items-center bg-white rounded-xl px-4 py-2.5 border border-[#F1F5F9] shadow-sm">
+        <View className="flex-row items-center gap-3 mb-5" style={{ flexWrap: 'wrap' }}>
+          <View className="flex-1 flex-row items-center bg-white rounded-xl px-4 py-2.5 border border-[#F1F5F9] shadow-sm" style={{ minWidth: 200 }}>
             <Feather name="search" size={16} color="#94A3B8" />
             <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
               className="flex-1 ml-2 text-sm text-[#1E293B]"
               placeholder="Cari tugas, kelas, atau jadwal..."
               placeholderTextColor="#94A3B8"
@@ -59,10 +121,13 @@ export default function VolunteerHome({
             <Feather name="plus" size={16} color="#FFFFFF" />
             <Text className="text-white text-sm font-bold">Ajukan Jadwal</Text>
           </TouchableOpacity>
-          <View className="bg-white px-3.5 py-2.5 rounded-xl border border-[#F1F5F9] shadow-sm flex-row items-center gap-1.5">
+          <TouchableOpacity
+            onPress={() => onNavigate('Poin & Reward')}
+            className="bg-white px-3.5 py-2.5 rounded-xl border border-[#F1F5F9] shadow-sm flex-row items-center gap-1.5"
+          >
             <Feather name="award" size={14} color="#F59E0B" />
-            <Text className="text-xs font-bold text-[#1E293B]">320 Poin</Text>
-          </View>
+            <Text className="text-xs font-bold text-[#1E293B]">{totalPoints} Poin</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Hero Banner */}
@@ -76,7 +141,9 @@ export default function VolunteerHome({
             <Text className="text-white/80 text-[11px] font-bold uppercase tracking-wider mb-1">Dashboard Volunteer</Text>
             <Text className="text-2xl font-black text-white mb-2">Halo, {name}!</Text>
             <Text className="text-white/90 text-sm leading-relaxed mb-4">
-              Anda memiliki 2 tugas hari ini dan 3 kelas berjalan lancar minggu ini. Jangan lupa isi absensi setelah selesai bertugas.
+              {upcomingCount > 0
+                ? `Anda memiliki ${upcomingCount} jadwal pendampingan aktif dan ${totalPoints} poin terkumpul. Jangan lupa check-in absensi & unggah dokumentasi!`
+                : `Siap berkontribusi bersama Sobat Ceria? Ajukan jadwal pendampingan kelas, check-in absensi, dan kumpulkan poin reward!`}
             </Text>
             <TouchableOpacity
               className="bg-white self-start px-5 py-2.5 rounded-lg flex-row items-center gap-2 hover:bg-rose-50 transition"
@@ -93,14 +160,14 @@ export default function VolunteerHome({
           </View>
         </View>
 
-        {/* Statistik */}
+        {/* Statistik Live */}
         <Text className="text-sm font-extrabold text-[#132A5E] mb-3">Ringkasan Volunteer</Text>
         <View className="flex-row gap-3 mb-6" style={{ flexWrap: 'wrap' }}>
           {[
-            { label: 'Total Jam', value: '24 jam', icon: 'clock', color: '#2DA9E9' },
-            { label: 'Sesi Didampingi', value: '18 sesi', icon: 'check-square', color: '#30B864' },
-            { label: 'Poin Volunteer', value: '320 poin', icon: 'award', color: '#F59E0B' },
-            { label: 'Badge Diraih', value: '3 badge', icon: 'star', color: '#8B5CF6' },
+            { label: 'Total Jam', value: `${totalHours} jam`, icon: 'clock', color: '#2DA9E9' },
+            { label: 'Sesi Didampingi', value: `${totalSessions} sesi`, icon: 'check-square', color: '#30B864' },
+            { label: 'Poin Volunteer', value: `${totalPoints} poin`, icon: 'award', color: '#F59E0B' },
+            { label: 'Badge Diraih', value: `${unlockedBadges} / 6`, icon: 'star', color: '#8B5CF6' },
           ].map((s) => (
             <View key={s.label} className="flex-1 bg-white rounded-2xl border border-[#F1F5F9] shadow-sm p-4 flex-row items-center gap-3" style={{ minWidth: 180 }}>
               <View className="w-11 h-11 rounded-xl items-center justify-center shrink-0" style={{ backgroundColor: `${s.color}1A` }}>
@@ -116,7 +183,9 @@ export default function VolunteerHome({
 
         {/* Jadwal Tugas Terdekat */}
         <View className="flex-row items-center justify-between mb-3">
-          <Text className="text-base font-extrabold text-[#132A5E]">Jadwal Tugas Terdekat</Text>
+          <Text className="text-base font-extrabold text-[#132A5E]">
+            {schedules.length > 0 ? 'Jadwal Tugas Anda' : 'Contoh Jadwal Pendampingan'}
+          </Text>
           <TouchableOpacity onPress={() => onNavigate('Jadwal Tugas')} className="flex-row items-center gap-1">
             <Text className="text-[#C81E45] text-xs font-bold">Lihat Semua</Text>
             <Feather name="chevron-right" size={14} color="#C81E45" />
@@ -126,20 +195,21 @@ export default function VolunteerHome({
           <View className="flex-row items-center px-5 py-3 border-b border-[#F1F5F9]">
             <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '34%' }}>Tugas</Text>
             <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '30%' }}>Kelas</Text>
-            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '22%' }}>Tanggal</Text>
-            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '14%' }}>Status</Text>
+            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '20%' }}>Tanggal</Text>
+            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '16%' }}>Status</Text>
           </View>
-          {TUGAS.map((t) => (
-            <View
-              key={t.tugas}
+          {filteredTasks.map((t) => (
+            <TouchableOpacity
+              key={t.id}
+              onPress={() => onNavigate('Jadwal Tugas')}
               className={`flex-row items-center px-5 py-3.5 border-b border-[#F1F5F9] ${
                 t.active ? 'bg-[#C81E45] mx-3 my-2 rounded-xl shadow-md' : ''
               }`}
             >
               <Text className={`text-xs font-bold ${t.active ? 'text-white' : 'text-[#1E293B]'}`} style={{ width: '34%' }} numberOfLines={1}>{t.tugas}</Text>
               <Text className={`text-xs ${t.active ? 'text-white/90' : 'text-gray-500'}`} style={{ width: '30%' }} numberOfLines={1}>{t.kelas}</Text>
-              <Text className={`text-xs ${t.active ? 'text-white/90' : 'text-gray-500'}`} style={{ width: '22%' }}>{t.tanggal}</Text>
-              <View style={{ width: '14%' }}>
+              <Text className={`text-xs ${t.active ? 'text-white/90' : 'text-gray-500'}`} style={{ width: '20%' }} numberOfLines={1}>{t.tanggal}</Text>
+              <View style={{ width: '16%' }}>
                 <View className={`self-start px-2.5 py-1 rounded-full ${
                   t.active ? 'bg-white/20' : t.status === 'Selesai' ? 'bg-emerald-50' : t.status === 'Terjadwal' ? 'bg-rose-50' : 'bg-amber-50'
                 }`}>
@@ -148,7 +218,7 @@ export default function VolunteerHome({
                   }`}>{t.status}</Text>
                 </View>
               </View>
-            </View>
+            </TouchableOpacity>
           ))}
         </View>
       </ScrollView>
@@ -159,17 +229,17 @@ export default function VolunteerHome({
           {/* Profile Bar */}
           <View className="flex-row items-center justify-between mb-6">
             <View className="flex-row items-center gap-2">
-              <TouchableOpacity className="w-9 h-9 rounded-full bg-gray-50 items-center justify-center">
-                <Feather name="settings" size={16} color="#64748B" />
+              <TouchableOpacity onPress={() => onNavigate('Absensi')} className="w-9 h-9 rounded-full bg-gray-50 items-center justify-center">
+                <Feather name="clipboard" size={16} color="#64748B" />
               </TouchableOpacity>
-              <TouchableOpacity className="w-9 h-9 rounded-full bg-gray-50 items-center justify-center relative">
-                <Feather name="bell" size={16} color="#64748B" />
+              <TouchableOpacity onPress={() => onNavigate('Poin & Reward')} className="w-9 h-9 rounded-full bg-gray-50 items-center justify-center relative">
+                <Feather name="award" size={16} color="#64748B" />
                 <View className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#C81E45] border border-white" />
               </TouchableOpacity>
             </View>
             <View className="flex-row items-center gap-2">
               <View className="items-end">
-                <Text className="text-xs font-extrabold text-[#1E293B]">{name}</Text>
+                <Text className="text-xs font-extrabold text-[#1E293B]" numberOfLines={1}>{name}</Text>
                 <Text className="text-[10px] text-gray-400 font-medium">Volunteer</Text>
               </View>
               <View className="w-9 h-9 rounded-full bg-[#2DA9E9] items-center justify-center">
@@ -190,7 +260,7 @@ export default function VolunteerHome({
               </TouchableOpacity>
             </View>
             <View className="bg-[#C81E45]/10 px-3 py-1 rounded-full">
-              <Text className="text-[#C81E45] text-[11px] font-extrabold">Agustus</Text>
+              <Text className="text-[#C81E45] text-[11px] font-extrabold">Minggu Ini</Text>
             </View>
           </View>
           <View className="flex-row gap-2 mb-6">
@@ -205,9 +275,6 @@ export default function VolunteerHome({
           {/* Koordinator */}
           <View className="flex-row items-center justify-between mb-3">
             <Text className="text-sm font-extrabold text-[#132A5E]">Koordinator & Tim</Text>
-            <TouchableOpacity>
-              <Text className="text-[#C81E45] text-[11px] font-bold">Lihat Semua</Text>
-            </TouchableOpacity>
           </View>
           <View className="flex-col gap-2.5 mb-6">
             {KOORDINATOR.map((k) => (
@@ -221,9 +288,6 @@ export default function VolunteerHome({
                   <Text className="text-xs font-extrabold text-[#1E293B]" numberOfLines={1}>{k.name}</Text>
                   <Text className="text-[10px] text-gray-400 font-medium">{k.role}</Text>
                 </View>
-                <TouchableOpacity className="w-8 h-8 rounded-full bg-[#C81E45]/10 items-center justify-center">
-                  <Feather name="message-circle" size={14} color="#C81E45" />
-                </TouchableOpacity>
               </View>
             ))}
           </View>

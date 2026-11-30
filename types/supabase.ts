@@ -501,6 +501,126 @@ export interface Database {
         };
         Relationships: [];
       };
+      volunteer_schedules: {
+        Row: {
+          id: string;
+          volunteer_id: string | null;
+          volunteer_name: string;
+          task_title: string;
+          course_title: string;
+          session_date: string;
+          time_slot: string;
+          location: string;
+          duration_hours: number;
+          status: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          volunteer_id?: string | null;
+          volunteer_name?: string;
+          task_title: string;
+          course_title?: string;
+          session_date: string;
+          time_slot?: string;
+          location?: string;
+          duration_hours?: number;
+          status?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          volunteer_id?: string | null;
+          volunteer_name?: string;
+          task_title?: string;
+          course_title?: string;
+          session_date?: string;
+          time_slot?: string;
+          location?: string;
+          duration_hours?: number;
+          status?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      volunteer_attendance: {
+        Row: {
+          id: string;
+          volunteer_id: string | null;
+          volunteer_name: string;
+          schedule_id: string | null;
+          task_title: string;
+          check_in_date: string;
+          time_slot: string;
+          hours: number;
+          points_earned: number;
+          status: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          volunteer_id?: string | null;
+          volunteer_name?: string;
+          schedule_id?: string | null;
+          task_title: string;
+          check_in_date: string;
+          time_slot?: string;
+          hours?: number;
+          points_earned?: number;
+          status?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          volunteer_id?: string | null;
+          volunteer_name?: string;
+          schedule_id?: string | null;
+          task_title?: string;
+          check_in_date?: string;
+          time_slot?: string;
+          hours?: number;
+          points_earned?: number;
+          status?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      volunteer_docs: {
+        Row: {
+          id: string;
+          volunteer_id: string | null;
+          volunteer_name: string;
+          title: string;
+          course_title: string;
+          activity_date: string;
+          caption: string | null;
+          media_url: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          volunteer_id?: string | null;
+          volunteer_name?: string;
+          title: string;
+          course_title?: string;
+          activity_date: string;
+          caption?: string | null;
+          media_url?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          volunteer_id?: string | null;
+          volunteer_name?: string;
+          title?: string;
+          course_title?: string;
+          activity_date?: string;
+          caption?: string | null;
+          media_url?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

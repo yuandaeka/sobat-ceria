@@ -716,3 +716,194 @@ export async function fetchAllStudents(): Promise<StudentCandidate[]> {
 
   return Array.from(map.values());
 }
+
+// ============ VOLUNTEER: SCHEDULES, ATTENDANCE & DOCUMENTATION ============
+
+export interface VolunteerScheduleData {
+  id: string;
+  volunteer_id: string | null;
+  volunteer_name: string;
+  task_title: string;
+  course_title: string;
+  session_date: string;
+  time_slot: string;
+  location: string;
+  duration_hours: number;
+  status: string;
+  created_at: string;
+}
+
+export async function fetchVolunteerSchedules(volunteerId?: string): Promise<VolunteerScheduleData[]> {
+  let query = supabase
+    .from('volunteer_schedules')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (volunteerId) {
+    query = query.or(`volunteer_id.eq.${volunteerId},volunteer_id.is.null`);
+  }
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []) as VolunteerScheduleData[];
+}
+
+export async function createVolunteerSchedule(payload: {
+  volunteerId?: string | null;
+  volunteerName: string;
+  taskTitle: string;
+  courseTitle: string;
+  sessionDate: string;
+  timeSlot: string;
+  location: string;
+  durationHours?: number;
+  status?: string;
+}) {
+  const { error } = await supabase.from('volunteer_schedules').insert({
+    volunteer_id: payload.volunteerId || null,
+    volunteer_name: payload.volunteerName.trim(),
+    task_title: payload.taskTitle.trim(),
+    course_title: payload.courseTitle.trim(),
+    session_date: payload.sessionDate.trim(),
+    time_slot: payload.timeSlot.trim() || '09.00 - 10.30',
+    location: payload.location.trim() || 'Lab Tumbuh Kembang FKIP UMS Lt. 2',
+    duration_hours: Number(payload.durationHours) || 2,
+    status: payload.status || 'Terjadwal',
+  });
+  if (error) throw error;
+}
+
+export async function updateVolunteerScheduleStatus(id: string, status: string) {
+  const { error } = await supabase.from('volunteer_schedules').update({ status }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteVolunteerSchedule(id: string) {
+  const { error } = await supabase.from('volunteer_schedules').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export interface VolunteerAttendanceData {
+  id: string;
+  volunteer_id: string | null;
+  volunteer_name: string;
+  schedule_id: string | null;
+  task_title: string;
+  check_in_date: string;
+  time_slot: string;
+  hours: number;
+  points_earned: number;
+  status: string;
+  created_at: string;
+}
+
+export async function fetchVolunteerAttendance(volunteerId?: string): Promise<VolunteerAttendanceData[]> {
+  let query = supabase
+    .from('volunteer_attendance')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (volunteerId) {
+    query = query.eq('volunteer_id', volunteerId);
+  }
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []) as VolunteerAttendanceData[];
+}
+
+export async function createVolunteerCheckIn(payload: {
+  volunteerId?: string | null;
+  volunteerName: string;
+  scheduleId?: string | null;
+  taskTitle: string;
+  checkInDate: string;
+  timeSlot: string;
+  hours?: number;
+  pointsEarned?: number;
+}) {
+  const { error } = await supabase.from('volunteer_attendance').insert({
+    volunteer_id: payload.volunteerId || null,
+    volunteer_name: payload.volunteerName.trim(),
+    schedule_id: payload.scheduleId || null,
+    task_title: payload.taskTitle.trim(),
+    check_in_date: payload.checkInDate.trim(),
+    time_slot: payload.timeSlot.trim(),
+    hours: Number(payload.hours) || 2,
+    points_earned: Number(payload.pointsEarned) || 20,
+    status: 'Hadir',
+  });
+  if (error) throw error;
+}
+
+export interface VolunteerDocData {
+  id: string;
+  volunteer_id: string | null;
+  volunteer_name: string;
+  title: string;
+  course_title: string;
+  activity_date: string;
+  caption: string | null;
+  media_url: string | null;
+  created_at: string;
+}
+
+export async function fetchVolunteerDocs(volunteerId?: string): Promise<VolunteerDocData[]> {
+  let query = supabase
+    .from('volunteer_docs')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (volunteerId) {
+    query = query.or(`volunteer_id.eq.${volunteerId},volunteer_id.is.null`);
+  }
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []) as VolunteerDocData[];
+}
+
+export async function createVolunteerDoc(payload: {
+  volunteerId?: string | null;
+  volunteerName: string;
+  title: string;
+  courseTitle: string;
+  activityDate: string;
+  caption?: string;
+  mediaUrl?: string | null;
+}) {
+  const { error } = await supabase.from('volunteer_docs').insert({
+    volunteer_id: payload.volunteerId || null,
+    volunteer_name: payload.volunteerName.trim(),
+    title: payload.title.trim(),
+    course_title: payload.courseTitle.trim(),
+    activity_date: payload.activityDate.trim(),
+    caption: payload.caption?.trim() || '',
+    media_url: payload.mediaUrl?.trim() || null,
+  });
+  if (error) throw error;
+}
+
+export async function deleteVolunteerDoc(id: string) {
+  const { error } = await supabase.from('volunteer_docs').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function uploadVolunteerMedia(file: Blob, originalFileName = 'doc.jpg'): Promise<string> {
+  const ext = (originalFileName.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const filePath = `gallery/${safeName}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from('volunteer-docs')
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType: (file as any).type || `image/${ext === 'jpg' ? 'jpeg' : ext}`,
+    });
+
+  if (uploadError) throw uploadError;
+  const { data } = supabase.storage.from('volunteer-docs').getPublicUrl(filePath);
+  if (!data?.publicUrl) throw new Error('Gagal mendapatkan URL publik media dokumentasi.');
+  return data.publicUrl;
+}
