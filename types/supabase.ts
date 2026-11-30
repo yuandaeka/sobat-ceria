@@ -423,6 +423,84 @@ export interface Database {
         };
         Relationships: [];
       };
+      teaching_schedules: {
+        Row: {
+          id: string;
+          teacher_id: string | null;
+          teacher_name: string;
+          course_id: string | null;
+          course_title: string;
+          session_date: string;
+          time_slot: string;
+          room: string;
+          student_count: number;
+          status: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          teacher_id?: string | null;
+          teacher_name?: string;
+          course_id?: string | null;
+          course_title: string;
+          session_date: string;
+          time_slot?: string;
+          room?: string;
+          student_count?: number;
+          status?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          teacher_id?: string | null;
+          teacher_name?: string;
+          course_id?: string | null;
+          course_title?: string;
+          session_date?: string;
+          time_slot?: string;
+          room?: string;
+          student_count?: number;
+          status?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      student_attendance: {
+        Row: {
+          id: string;
+          teacher_id: string | null;
+          teacher_name: string;
+          course_title: string;
+          session_date: string;
+          student_name: string;
+          status: string;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          teacher_id?: string | null;
+          teacher_name?: string;
+          course_title: string;
+          session_date: string;
+          student_name: string;
+          status?: string;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          teacher_id?: string | null;
+          teacher_name?: string;
+          course_title?: string;
+          session_date?: string;
+          student_name?: string;
+          status?: string;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

@@ -558,3 +558,161 @@ export async function createConsultation(payload: {
   });
   if (error) throw error;
 }
+
+// ============ TEACHER: SCHEDULES, ATTENDANCE & STUDENTS ============
+
+export interface TeachingScheduleData {
+  id: string;
+  teacher_id: string | null;
+  teacher_name: string;
+  course_id: string | null;
+  course_title: string;
+  session_date: string;
+  time_slot: string;
+  room: string;
+  student_count: number;
+  status: string;
+  created_at: string;
+}
+
+export async function fetchTeachingSchedules(teacherId?: string): Promise<TeachingScheduleData[]> {
+  let query = supabase
+    .from('teaching_schedules')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (teacherId) {
+    query = query.or(`teacher_id.eq.${teacherId},teacher_id.is.null`);
+  }
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []) as TeachingScheduleData[];
+}
+
+export async function createTeachingSchedule(payload: {
+  teacherId?: string | null;
+  teacherName: string;
+  courseId?: string | null;
+  courseTitle: string;
+  sessionDate: string;
+  timeSlot: string;
+  room: string;
+  studentCount?: number;
+  status?: string;
+}) {
+  const { error } = await supabase.from('teaching_schedules').insert({
+    teacher_id: payload.teacherId || null,
+    teacher_name: payload.teacherName.trim(),
+    course_id: payload.courseId || null,
+    course_title: payload.courseTitle.trim(),
+    session_date: payload.sessionDate.trim(),
+    time_slot: payload.timeSlot.trim() || '09.00 - 10.30',
+    room: payload.room.trim() || 'Lab Tumbuh Kembang FKIP UMS Lt. 2',
+    student_count: Number(payload.studentCount) || 0,
+    status: payload.status || 'Terjadwal',
+  });
+  if (error) throw error;
+}
+
+export async function updateTeachingScheduleStatus(id: string, status: string) {
+  const { error } = await supabase.from('teaching_schedules').update({ status }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteTeachingSchedule(id: string) {
+  const { error } = await supabase.from('teaching_schedules').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export interface StudentAttendanceData {
+  id: string;
+  teacher_id: string | null;
+  teacher_name: string;
+  course_title: string;
+  session_date: string;
+  student_name: string;
+  status: 'Hadir' | 'Izin' | 'Sakit' | string;
+  notes: string | null;
+  created_at: string;
+}
+
+export async function fetchAttendance(courseTitle?: string, sessionDate?: string): Promise<StudentAttendanceData[]> {
+  let query = supabase
+    .from('student_attendance')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (courseTitle) query = query.eq('course_title', courseTitle);
+  if (sessionDate) query = query.eq('session_date', sessionDate);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []) as StudentAttendanceData[];
+}
+
+export async function saveAttendanceBatch(payload: {
+  teacherId?: string | null;
+  teacherName: string;
+  courseTitle: string;
+  sessionDate: string;
+  records: { studentName: string; status: string; notes?: string }[];
+}) {
+  const rows = payload.records.map((r) => ({
+    teacher_id: payload.teacherId || null,
+    teacher_name: payload.teacherName.trim(),
+    course_title: payload.courseTitle.trim(),
+    session_date: payload.sessionDate.trim(),
+    student_name: r.studentName.trim(),
+    status: r.status,
+    notes: r.notes?.trim() || '',
+  }));
+
+  const { error } = await supabase
+    .from('student_attendance')
+    .upsert(rows, { onConflict: 'course_title,session_date,student_name' });
+  if (error) throw error;
+}
+
+export interface StudentCandidate {
+  id: string | null;
+  name: string;
+  age?: number;
+  courseTitle?: string;
+}
+
+export async function fetchAllStudents(): Promise<StudentCandidate[]> {
+  const map = new Map<string, StudentCandidate>();
+
+  const [childrenRes, ordersRes] = await Promise.all([
+    supabase.from('children').select('id, name, age').order('created_at', { ascending: false }),
+    supabase.from('orders').select('child_name, courses(title)').order('created_at', { ascending: false }),
+  ]);
+
+  if (!childrenRes.error && childrenRes.data) {
+    for (const c of childrenRes.data) {
+      const key = (c.name || '').trim().toLowerCase();
+      if (key && !map.has(key)) {
+        map.set(key, { id: c.id, name: c.name.trim(), age: c.age });
+      }
+    }
+  }
+
+  if (!ordersRes.error && ordersRes.data) {
+    for (const o of ordersRes.data as any[]) {
+      const rawName = (o.child_name || '').trim();
+      const key = rawName.toLowerCase();
+      if (key) {
+        const existing = map.get(key);
+        const courseTitle = o.courses?.title || existing?.courseTitle;
+        if (existing) {
+          existing.courseTitle = courseTitle;
+        } else {
+          map.set(key, { id: null, name: rawName, courseTitle });
+        }
+      }
+    }
+  }
+
+  return Array.from(map.values());
+}
