@@ -127,14 +127,6 @@ export async function updateProfileRole(userId: string, role: UserRole) {
   if (error) throw error;
 }
 
-export async function clearProfileRole(userId: string) {
-  const { error } = await supabase
-    .from('profiles')
-    .update({ role: null })
-    .eq('id', userId);
-  if (error) throw error;
-}
-
 export async function addChild(userId: string, child: { name: string; age: number; specialNeeds?: string }) {
   const { error } = await supabase
     .from('children')

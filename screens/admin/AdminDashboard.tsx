@@ -26,10 +26,9 @@ const NAV = [
 interface AdminDashboardProps {
   user: UserProfile;
   onLogout: () => void;
-  onSwitchRole: () => void;
 }
 
-export default function AdminDashboard({ user, onLogout, onSwitchRole }: AdminDashboardProps) {
+export default function AdminDashboard({ user, onLogout }: AdminDashboardProps) {
   const [active, setActive] = useState<string>('Dashboard');
 
   const name = user?.parentName || 'Admin';
@@ -107,13 +106,6 @@ export default function AdminDashboard({ user, onLogout, onSwitchRole }: AdminDa
             </View>
           </View>
           <TouchableOpacity
-            className="border border-[#F1F5F9] py-2.5 rounded-xl items-center justify-center flex-row gap-1.5 hover:bg-gray-50 transition"
-            onPress={onSwitchRole}
-          >
-            <Feather name="refresh-cw" size={13} color="#64748B" />
-            <Text className="text-[#64748B] text-xs font-bold">Ganti Role</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
             className="bg-[#C81E45] py-2.5 rounded-xl items-center justify-center flex-row gap-1.5 hover:bg-[#9F1239] transition"
             onPress={handleLogout}
           >
@@ -134,12 +126,6 @@ export default function AdminDashboard({ user, onLogout, onSwitchRole }: AdminDa
             <Text className="text-sm font-black text-[#132A5E] tracking-wide">Sobat Ceria</Text>
           </View>
           <View className="flex-row items-center gap-2">
-            <TouchableOpacity
-              onPress={onSwitchRole}
-              className="w-8 h-8 rounded-full bg-gray-100 border border-gray-200 items-center justify-center"
-            >
-              <Feather name="refresh-cw" size={13} color="#64748B" />
-            </TouchableOpacity>
             <TouchableOpacity
               onPress={handleLogout}
               className="px-3 py-1.5 rounded-full bg-[#FFF1F2] border border-rose-200 flex-row items-center gap-1"

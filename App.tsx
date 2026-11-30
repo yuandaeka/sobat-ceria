@@ -4,7 +4,7 @@ import { View, Text, TouchableOpacity, ScrollView, Platform, Dimensions, Image, 
 import { StatusBar } from 'expo-status-bar';
 import { Feather } from '@expo/vector-icons';
 import { supabase } from './lib/supabase';
-import { fetchUserProfile, clearProfileRole } from './lib/profile';
+import { fetchUserProfile } from './lib/profile';
 import { fetchCourses } from './lib/data';
 import { LANDING_TEXT, LandingLang } from './lib/i18n';
 import { syncProfileToSheet } from './lib/sheets';
@@ -13,7 +13,6 @@ const logoImg = require('./assets/sobatceria.png');
 
 // Import Screens (Auth)
 import LoginScreen from './screens/auth/LoginScreen';
-import RoleSelectionScreen from './screens/auth/RoleSelectionScreen';
 import RoleRegisterModal from './screens/auth/RoleRegisterModal';
 import PendingApprovalScreen from './screens/auth/PendingApprovalScreen';
 
@@ -72,30 +71,20 @@ function resolveCourseImage(course: Course): any | null {
 function RoleDashboard({ user, setUser }: { user: UserProfile; setUser: (u: UserProfile | null) => void }) {
   const onLogout = () => setUser(null);
 
-  const onSwitchRole = async () => {
-    try {
-      const { data } = await supabase.auth.getUser();
-      if (data.user) await clearProfileRole(data.user.id);
-    } catch {
-      // best-effort: tetap lanjutkan ke pemilihan role
-    }
-    setUser({ ...user, role: null });
-  };
-
   switch (user.role) {
     case 'volunteer':
-      return <VolunteerDashboard user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />;
+      return <VolunteerDashboard user={user} onLogout={onLogout} />;
     case 'teacher':
-      return <TeacherDashboard user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />;
+      return <TeacherDashboard user={user} onLogout={onLogout} />;
     case 'collaboration':
-      return <CollaborationDashboard user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />;
+      return <CollaborationDashboard user={user} onLogout={onLogout} />;
     case 'partner':
-      return <PartnerDashboard user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />;
+      return <PartnerDashboard user={user} onLogout={onLogout} />;
     case 'admin':
-      return <AdminDashboard user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />;
+      return <AdminDashboard user={user} onLogout={onLogout} />;
     case 'parent':
     default:
-      return <ParentDashboard user={user} setUser={setUser} onSwitchRole={onSwitchRole} />;
+      return <ParentDashboard user={user} setUser={setUser} />;
   }
 }
 
@@ -377,8 +366,6 @@ export default function App() {
                 onLogin={(profile) => setUser(profile)}
                 onBack={() => setViewMode('landing')}
               />
-            ) : !user.role ? (
-              <RoleSelectionScreen user={user} onSelect={(role) => setUser({ ...user, role })} />
             ) : user.status === 'pending' ? (
               <PendingApprovalScreen
                 user={user}

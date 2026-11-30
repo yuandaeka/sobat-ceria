@@ -14,18 +14,17 @@ interface ProfileScreenProps {
   user: UserProfile | null;
   onLogout: () => void;
   onLogin?: (user: UserProfile) => void;
-  onSwitchRole?: () => void;
 }
 
-export default function ProfileScreen({ user, onLogout, onLogin, onSwitchRole }: ProfileScreenProps) {
+export default function ProfileScreen({ user, onLogout, onLogin }: ProfileScreenProps) {
   if (!user) {
     return <LoginScreen onLogin={onLogin || (() => {})} />;
   }
 
-  return <ProfileView key={user.email} user={user} onLogout={onLogout} onLogin={onLogin || (() => {})} onSwitchRole={onSwitchRole} />;
+  return <ProfileView key={user.email} user={user} onLogout={onLogout} onLogin={onLogin || (() => {})} />;
 }
 
-function ProfileView({ user, onLogout, onLogin, onSwitchRole }: { user: UserProfile; onLogout: () => void; onLogin: (user: UserProfile) => void; onSwitchRole?: () => void }) {
+function ProfileView({ user, onLogout, onLogin }: { user: UserProfile; onLogout: () => void; onLogin: (user: UserProfile) => void }) {
   const child = user?.children?.[0] || { name: 'Arka', age: 4, specialNeeds: '' };
 
   // Edit mode state
@@ -127,10 +126,6 @@ function ProfileView({ user, onLogout, onLogin, onSwitchRole }: { user: UserProf
   const handleLogout = async () => {
     await signOut();
     onLogout();
-  };
-
-  const handleSwitchRole = async () => {
-    onSwitchRole?.();
   };
 
   const handleOpenDrive = () => {
@@ -444,17 +439,6 @@ function ProfileView({ user, onLogout, onLogin, onSwitchRole }: { user: UserProf
             </TouchableOpacity>
           </View>
         </View>
-
-        {/* Ganti Peran */}
-        {onSwitchRole && (
-          <TouchableOpacity
-            className="bg-white border border-gray-200 py-3.5 rounded-[1.75rem] items-center flex-row justify-center gap-2 shadow-sm transition-transform active:scale-98 mb-3"
-            onPress={handleSwitchRole}
-          >
-            <Feather name="refresh-cw" size={15} color="#162E5C" />
-            <Text className="text-[#162E5C] text-xs font-extrabold">Ganti Peran / Role</Text>
-          </TouchableOpacity>
-        )}
 
         {/* Log Out Button */}
         <TouchableOpacity

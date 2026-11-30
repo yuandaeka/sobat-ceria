@@ -9,12 +9,10 @@ import { ROLES } from '../lib/roles';
 export function RoleShell({
   user,
   onLogout,
-  onSwitchRole,
   children,
 }: {
   user: UserProfile;
   onLogout: () => void;
-  onSwitchRole?: () => void;
   children: React.ReactNode;
 }) {
   const meta = user.role ? ROLES[user.role] : undefined;
@@ -61,17 +59,6 @@ export function RoleShell({
         </View>
 
         {children}
-
-        {/* Ganti Peran */}
-        {onSwitchRole && (
-          <TouchableOpacity
-            className="mt-6 bg-white border border-gray-200 py-3.5 rounded-[1.75rem] items-center flex-row justify-center gap-2 shadow-xs active:scale-98 transition-transform"
-            onPress={onSwitchRole}
-          >
-            <Feather name="refresh-cw" size={15} color="#162E5C" />
-            <Text className="text-[#162E5C] text-xs font-extrabold">Ganti Peran / Role</Text>
-          </TouchableOpacity>
-        )}
       </ScrollView>
     </SafeAreaView>
   );
