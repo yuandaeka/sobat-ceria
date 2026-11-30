@@ -184,28 +184,82 @@ export interface Database {
         Row: {
           id: string;
           child_id: string | null;
+          child_name: string | null;
           category: string;
           status: string;
           score_date: string;
           psychologist_notes: string | null;
+          filled_by: string | null;
+          review_status: string | null;
+          score_pct: number | null;
           created_at: string;
         };
         Insert: {
           id?: string;
           child_id?: string | null;
+          child_name?: string | null;
           category: string;
           status?: string;
           score_date?: string;
           psychologist_notes?: string | null;
+          filled_by?: string | null;
+          review_status?: string | null;
+          score_pct?: number | null;
           created_at?: string;
         };
         Update: {
           id?: string;
           child_id?: string | null;
+          child_name?: string | null;
           category?: string;
           status?: string;
           score_date?: string;
           psychologist_notes?: string | null;
+          filled_by?: string | null;
+          review_status?: string | null;
+          score_pct?: number | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      consultations: {
+        Row: {
+          id: string;
+          profile_id: string | null;
+          parent_name: string;
+          child_name: string;
+          specialist_name: string;
+          specialist_role: string;
+          topic: string;
+          preferred_date: string;
+          whatsapp: string | null;
+          status: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          profile_id?: string | null;
+          parent_name?: string;
+          child_name?: string;
+          specialist_name: string;
+          specialist_role?: string;
+          topic?: string;
+          preferred_date?: string;
+          whatsapp?: string | null;
+          status?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          profile_id?: string | null;
+          parent_name?: string;
+          child_name?: string;
+          specialist_name?: string;
+          specialist_role?: string;
+          topic?: string;
+          preferred_date?: string;
+          whatsapp?: string | null;
+          status?: string;
           created_at?: string;
         };
         Relationships: [];

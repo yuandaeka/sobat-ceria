@@ -1,14 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { UserProfile } from '../../types';
-
-const ORDER = [
-  { id: '#SC-321', program: 'Science Class', pelanggan: 'Bunda Dinda', jumlah: 'Rp 69.000', status: 'Paid', active: false },
-  { id: '#SC-322', program: 'Cooking Class', pelanggan: 'Mama Cut', jumlah: 'Rp 85.000', status: 'Baru', active: true },
-  { id: '#SC-323', program: 'Art and Craft Class', pelanggan: 'Ayah Dimas', jumlah: 'Rp 79.000', status: 'Paid', active: false },
-  { id: '#SC-324', program: 'Seminar Parenting', pelanggan: 'Bunda Sarah', jumlah: 'Rp 49.000', status: 'Pending', active: false },
-];
+import { fetchAdminUsersList } from '../../lib/profile';
+import { fetchAllCoursesAdmin, fetchAllOrdersAdmin, fetchAllScreeningsAdmin, OrderData } from '../../lib/data';
 
 const DAYS = [
   { day: 'Sen', date: '22' },
@@ -16,12 +11,6 @@ const DAYS = [
   { day: 'Rab', date: '24', active: true },
   { day: 'Kam', date: '25' },
   { day: 'Jum', date: '26' },
-];
-
-const NOTIFIKASI = [
-  { title: 'Order baru #SC-322 menunggu verifikasi', waktu: 'Baru saja', color: '#C81E45', icon: 'shopping-bag' },
-  { title: 'Screening STPPA siap ditinjau', waktu: '2 jam lalu', color: '#2DA9E9', icon: 'activity' },
-  { title: 'Voucher SOBATCERIA20 hampir habis', waktu: '5 jam lalu', color: '#F59E0B', icon: 'tag' },
 ];
 
 export default function AdminHome({
@@ -33,6 +22,71 @@ export default function AdminHome({
 }) {
   const name = user?.parentName || 'Admin';
   const initials = name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A';
+
+  const [search, setSearch] = useState('');
+  const [totalUsers, setTotalUsers] = useState<number>(0);
+  const [pendingUsers, setPendingUsers] = useState<number>(0);
+  const [activeCourses, setActiveCourses] = useState<number>(8);
+  const [orders, setOrders] = useState<OrderData[]>([]);
+  const [pendingScreenings, setPendingScreenings] = useState<number>(0);
+
+  useEffect(() => {
+    fetchAdminUsersList()
+      .then((list) => {
+        setTotalUsers(list.length);
+        setPendingUsers(list.filter((u) => u.status === 'pending').length);
+      })
+      .catch(() => {});
+
+    fetchAllCoursesAdmin()
+      .then((list) => setActiveCourses(list.filter((c) => c.isActive).length))
+      .catch(() => {});
+
+    fetchAllOrdersAdmin()
+      .then((list) => setOrders(list))
+      .catch(() => {});
+
+    fetchAllScreeningsAdmin()
+      .then((list) => setPendingScreenings(list.filter((s) => s.reviewStatus === 'pending').length))
+      .catch(() => {});
+  }, []);
+
+  const totalRevenue = orders.reduce((acc, o) => acc + Number(o.total_amount || 0), 0);
+  const filteredOrders = orders
+    .filter((o) => {
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return (
+        (o.courses?.title || '').toLowerCase().includes(q) ||
+        (o.child_name || '').toLowerCase().includes(q) ||
+        o.id.toLowerCase().includes(q)
+      );
+    })
+    .slice(0, 6);
+
+  const notifications = [
+    {
+      title: pendingUsers > 0 ? `${pendingUsers} pendaftar role menunggu approval` : 'Semua pendaftar role telah ditinjau',
+      waktu: 'Live dari Supabase',
+      color: '#C81E45',
+      icon: 'users',
+      target: 'Kelola Pengguna',
+    },
+    {
+      title: pendingScreenings > 0 ? `${pendingScreenings} hasil screening menunggu review` : 'Screening STPPA terpantau aman',
+      waktu: 'Live dari Supabase',
+      color: '#2DA9E9',
+      icon: 'activity',
+      target: 'Verifikasi Screening',
+    },
+    {
+      title: `${activeCourses} program kelas aktif tampil di web`,
+      waktu: 'Katalog Resmi',
+      color: '#30B864',
+      icon: 'book-open',
+      target: 'Kelola Kelas',
+    },
+  ];
 
   return (
     <View className="flex-1 flex-row">
@@ -47,8 +101,10 @@ export default function AdminHome({
           <View className="flex-1 flex-row items-center bg-white rounded-xl px-4 py-2.5 border border-[#F1F5F9] shadow-sm">
             <Feather name="search" size={16} color="#94A3B8" />
             <TextInput
+              value={search}
+              onChangeText={setSearch}
               className="flex-1 ml-2 text-sm text-[#1E293B]"
-              placeholder="Cari order, pengguna, atau kelas..."
+              placeholder="Cari order, nama anak, atau kelas..."
               placeholderTextColor="#94A3B8"
             />
           </View>
@@ -57,11 +113,11 @@ export default function AdminHome({
             onPress={() => onNavigate('Kelola Kelas')}
           >
             <Feather name="plus" size={16} color="#FFFFFF" />
-            <Text className="text-white text-sm font-bold">Tambah Data</Text>
+            <Text className="text-white text-sm font-bold">Tambah Kelas</Text>
           </TouchableOpacity>
           <View className="bg-white px-3.5 py-2.5 rounded-xl border border-[#F1F5F9] shadow-sm flex-row items-center gap-1.5">
             <View className="w-2 h-2 rounded-full bg-emerald-500" />
-            <Text className="text-xs font-bold text-[#1E293B]">Sistem Aktif</Text>
+            <Text className="text-xs font-bold text-[#1E293B]">Supabase Live</Text>
           </View>
         </View>
 
@@ -73,7 +129,7 @@ export default function AdminHome({
             <Text className="text-white/80 text-[11px] font-bold uppercase tracking-wider mb-1">Dashboard Admin</Text>
             <Text className="text-2xl font-black text-white mb-2">Halo, {name}!</Text>
             <Text className="text-white/90 text-sm leading-relaxed mb-4">
-              Platform berjalan normal. 326 order dan Rp 24jt pendapatan tercatat bulan ini. Pantau semua aktivitas di sini.
+              Tercatat {totalUsers} pengguna terdaftar, {orders.length} transaksi order, dan {activeCourses} kelas aktif di database Supabase.
             </Text>
             <TouchableOpacity
               className="bg-white self-start px-5 py-2.5 rounded-lg flex-row items-center gap-2 hover:bg-indigo-50 transition"
@@ -91,13 +147,13 @@ export default function AdminHome({
         </View>
 
         {/* Statistik */}
-        <Text className="text-sm font-extrabold text-[#132A5E] mb-3">Ringkasan Platform</Text>
+        <Text className="text-sm font-extrabold text-[#132A5E] mb-3">Ringkasan Platform (Live Database)</Text>
         <View className="flex-row gap-3 mb-6" style={{ flexWrap: 'wrap' }}>
           {[
-            { label: 'Total Pengguna', value: '1.240', icon: 'users', color: '#162E5C' },
-            { label: 'Total Order', value: '326', icon: 'shopping-bag', color: '#C81E45' },
-            { label: 'Pendapatan', value: 'Rp 24jt', icon: 'dollar-sign', color: '#30B864' },
-            { label: 'Kelas Aktif', value: '8 kelas', icon: 'book-open', color: '#8B22C0' },
+            { label: 'Total Pengguna', value: String(totalUsers), icon: 'users', color: '#162E5C' },
+            { label: 'Total Order', value: String(orders.length), icon: 'shopping-bag', color: '#C81E45' },
+            { label: 'Total Pendapatan', value: `Rp ${totalRevenue.toLocaleString('id-ID')}`, icon: 'dollar-sign', color: '#30B864' },
+            { label: 'Kelas Aktif', value: `${activeCourses} kelas`, icon: 'book-open', color: '#8B22C0' },
           ].map((s) => (
             <View key={s.label} className="flex-1 bg-white rounded-2xl border border-[#F1F5F9] shadow-sm p-4 flex-row items-center gap-3" style={{ minWidth: 180 }}>
               <View className="w-11 h-11 rounded-xl items-center justify-center shrink-0" style={{ backgroundColor: `${s.color}1A` }}>
@@ -115,55 +171,68 @@ export default function AdminHome({
         <View className="flex-row items-center justify-between mb-3">
           <Text className="text-base font-extrabold text-[#132A5E]">Order Terbaru</Text>
           <TouchableOpacity onPress={() => onNavigate('Laporan')} className="flex-row items-center gap-1">
-            <Text className="text-[#C81E45] text-xs font-bold">Lihat Semua</Text>
+            <Text className="text-[#C81E45] text-xs font-bold">Lihat Laporan</Text>
             <Feather name="chevron-right" size={14} color="#C81E45" />
           </TouchableOpacity>
         </View>
         <View className="bg-white rounded-2xl border border-[#F1F5F9] shadow-sm overflow-hidden mb-6">
           <View className="flex-row items-center px-5 py-3 border-b border-[#F1F5F9]">
-            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '24%' }}>ID Order</Text>
-            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '30%' }}>Program</Text>
-            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '22%' }}>Pelanggan</Text>
-            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '14%' }}>Jumlah</Text>
+            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '20%' }}>ID Order</Text>
+            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '32%' }}>Program</Text>
+            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '22%' }}>Anak</Text>
+            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '16%' }}>Jumlah</Text>
             <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '10%' }}>Status</Text>
           </View>
-          {ORDER.map((o) => (
-            <View
-              key={o.id}
-              className={`flex-row items-center px-5 py-3.5 border-b border-[#F1F5F9] ${
-                o.active ? 'bg-[#162E5C] mx-3 my-2 rounded-xl shadow-md' : ''
-              }`}
-            >
-              <Text className={`text-xs font-bold ${o.active ? 'text-white' : 'text-[#1E293B]'}`} style={{ width: '24%' }}>{o.id}</Text>
-              <Text className={`text-xs ${o.active ? 'text-white/90' : 'text-gray-500'}`} style={{ width: '30%' }} numberOfLines={1}>{o.program}</Text>
-              <Text className={`text-xs ${o.active ? 'text-white/90' : 'text-gray-500'}`} style={{ width: '22%' }} numberOfLines={1}>{o.pelanggan}</Text>
-              <Text className={`text-xs font-bold ${o.active ? 'text-white' : 'text-[#1E293B]'}`} style={{ width: '14%' }}>{o.jumlah}</Text>
-              <View style={{ width: '10%' }}>
-                <View className={`self-start px-2 py-0.5 rounded-full ${
-                  o.active ? 'bg-white/20' : o.status === 'Paid' ? 'bg-emerald-50' : o.status === 'Pending' ? 'bg-amber-50' : 'bg-blue-50'
-                }`}>
-                  <Text className={`text-[9px] font-bold ${
-                    o.active ? 'text-white' : o.status === 'Paid' ? 'text-emerald-600' : o.status === 'Pending' ? 'text-amber-600' : 'text-blue-600'
-                  }`}>{o.status}</Text>
-                </View>
-              </View>
+          {filteredOrders.length === 0 ? (
+            <View className="py-8 items-center justify-center">
+              <Text className="text-xs text-gray-400 font-medium">
+                Belum ada transaksi order kelas tercatat di Supabase.
+              </Text>
             </View>
-          ))}
+          ) : (
+            filteredOrders.map((o, idx) => {
+              const isHighlight = idx === 0;
+              return (
+                <View
+                  key={o.id}
+                  className={`flex-row items-center px-5 py-3.5 border-b border-[#F1F5F9] ${
+                    isHighlight ? 'bg-[#162E5C] mx-3 my-2 rounded-xl shadow-md' : ''
+                  }`}
+                >
+                  <Text className={`text-xs font-bold ${isHighlight ? 'text-white' : 'text-[#1E293B]'}`} style={{ width: '20%' }}>
+                    #{o.id.slice(0, 6).toUpperCase()}
+                  </Text>
+                  <Text className={`text-xs ${isHighlight ? 'text-white/90' : 'text-gray-500'}`} style={{ width: '32%' }} numberOfLines={1}>
+                    {o.courses?.title || 'Program Kelas'}
+                  </Text>
+                  <Text className={`text-xs ${isHighlight ? 'text-white/90' : 'text-gray-500'}`} style={{ width: '22%' }} numberOfLines={1}>
+                    {o.child_name || '-'}
+                  </Text>
+                  <Text className={`text-xs font-bold ${isHighlight ? 'text-white' : 'text-[#1E293B]'}`} style={{ width: '16%' }}>
+                    Rp {Number(o.total_amount || 0).toLocaleString('id-ID')}
+                  </Text>
+                  <View style={{ width: '10%' }}>
+                    <View className={`self-start px-2 py-0.5 rounded-full ${isHighlight ? 'bg-white/20' : 'bg-emerald-50'}`}>
+                      <Text className={`text-[9px] font-bold uppercase ${isHighlight ? 'text-white' : 'text-emerald-600'}`}>
+                        {o.status || 'paid'}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              );
+            })
+          )}
         </View>
       </ScrollView>
 
       {/* ===== RIGHT PANEL ===== */}
       <View className="hidden xl:flex w-80 bg-white border-l border-[#F1F5F9] flex-col">
         <ScrollView contentContainerStyle={{ padding: 24 }} showsVerticalScrollIndicator={false}>
-          {/* Profile Bar */}
           <View className="flex-row items-center justify-between mb-6">
             <View className="flex-row items-center gap-2">
-              <TouchableOpacity className="w-9 h-9 rounded-full bg-gray-50 items-center justify-center">
-                <Feather name="settings" size={16} color="#64748B" />
-              </TouchableOpacity>
-              <TouchableOpacity className="w-9 h-9 rounded-full bg-gray-50 items-center justify-center relative">
+              <TouchableOpacity onPress={() => onNavigate('Kelola Pengguna')} className="w-9 h-9 rounded-full bg-gray-50 items-center justify-center relative">
                 <Feather name="bell" size={16} color="#64748B" />
-                <View className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#C81E45] border border-white" />
+                {pendingUsers > 0 && <View className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#C81E45] border border-white" />}
               </TouchableOpacity>
             </View>
             <View className="flex-row items-center gap-2">
@@ -177,21 +246,7 @@ export default function AdminHome({
             </View>
           </View>
 
-          {/* Kalender */}
           <Text className="text-sm font-extrabold text-[#132A5E] mb-3">Kalender Operasional</Text>
-          <View className="flex-row items-center justify-between mb-3">
-            <View className="flex-row items-center gap-1">
-              <TouchableOpacity className="w-7 h-7 rounded-lg bg-gray-50 items-center justify-center">
-                <Feather name="chevron-left" size={15} color="#64748B" />
-              </TouchableOpacity>
-              <TouchableOpacity className="w-7 h-7 rounded-lg bg-gray-50 items-center justify-center">
-                <Feather name="chevron-right" size={15} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-            <View className="bg-[#162E5C]/10 px-3 py-1 rounded-full">
-              <Text className="text-[#162E5C] text-[11px] font-extrabold">Agustus</Text>
-            </View>
-          </View>
           <View className="flex-row gap-2 mb-6">
             {DAYS.map((d) => (
               <View key={d.date} className={`flex-1 items-center rounded-xl py-2.5 ${d.active ? 'bg-[#162E5C] shadow-md' : 'bg-gray-50'}`}>
@@ -201,28 +256,21 @@ export default function AdminHome({
             ))}
           </View>
 
-          {/* Notifikasi Sistem */}
-          <View className="flex-row items-center justify-between mb-3">
-            <Text className="text-sm font-extrabold text-[#132A5E]">Notifikasi Sistem</Text>
-            <TouchableOpacity>
-              <Text className="text-[#C81E45] text-[11px] font-bold">Lihat Semua</Text>
-            </TouchableOpacity>
-          </View>
+          <Text className="text-sm font-extrabold text-[#132A5E] mb-3">Notifikasi Sistem</Text>
           <View className="flex-col gap-2.5 mb-6">
-            {NOTIFIKASI.map((n) => (
-              <View key={n.title} className="flex-row items-center gap-3">
+            {notifications.map((n) => (
+              <TouchableOpacity key={n.title} onPress={() => onNavigate(n.target)} className="flex-row items-center gap-3">
                 <View className="w-10 h-10 rounded-full items-center justify-center" style={{ backgroundColor: `${n.color}20` }}>
                   <Feather name={n.icon as any} size={17} color={n.color} />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-xs font-extrabold text-[#1E293B]" numberOfLines={1}>{n.title}</Text>
+                  <Text className="text-xs font-extrabold text-[#1E293B]" numberOfLines={2}>{n.title}</Text>
                   <Text className="text-[10px] text-gray-400 font-medium">{n.waktu}</Text>
                 </View>
-              </View>
+              </TouchableOpacity>
             ))}
           </View>
 
-          {/* Aksi Cepat */}
           <Text className="text-sm font-extrabold text-[#132A5E] mb-3">Aksi Cepat</Text>
           <View className="flex-col gap-2.5">
             <TouchableOpacity
@@ -234,10 +282,17 @@ export default function AdminHome({
             </TouchableOpacity>
             <TouchableOpacity
               className="flex-row items-center gap-3 bg-gray-50 border border-[#F1F5F9] rounded-xl px-4 py-3 hover:bg-gray-100 transition"
-              onPress={() => onNavigate('Kelola Pengguna')}
+              onPress={() => onNavigate('Kelola Voucher')}
             >
-              <Feather name="users" size={16} color="#64748B" />
-              <Text className="text-[#1E293B] text-xs font-bold">Kelola Pengguna</Text>
+              <Feather name="tag" size={16} color="#64748B" />
+              <Text className="text-[#1E293B] text-xs font-bold">Kelola Voucher</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              className="flex-row items-center gap-3 bg-gray-50 border border-[#F1F5F9] rounded-xl px-4 py-3 hover:bg-gray-100 transition"
+              onPress={() => onNavigate('Kelola Worksheet')}
+            >
+              <Feather name="file-text" size={16} color="#64748B" />
+              <Text className="text-[#1E293B] text-xs font-bold">Kelola Worksheet</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

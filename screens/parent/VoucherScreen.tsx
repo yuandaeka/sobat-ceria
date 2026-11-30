@@ -1,12 +1,20 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Platform, ActivityIndicator, Linking } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { UserProfile } from '../../types';
+import { fetchVouchers, VoucherData } from '../../lib/data';
 
-const VOUCHERS = [
-  { code: 'REPEATORDER10', discount: 'Rp 10.000', desc: 'Diskon untuk semua kelas repeat order', color: '#C81E45', icon: 'repeat' },
-  { code: 'SOBATCERIA20', discount: 'Rp 20.000', desc: 'Diskon spesial untuk kelas tematik', color: '#8B5CF6', icon: 'tag' },
-  { code: 'WELCOMEKID', discount: 'Rp 15.000', desc: 'Selamat datang untuk member baru', color: '#2DA9E9', icon: 'gift' },
+const FALLBACK_VOUCHERS = [
+  { id: 'f1', code: 'REPEATORDER10', discount_amount: 10000, description: 'Diskon untuk semua kelas repeat order' },
+  { id: 'f2', code: 'SOBATCERIA20', discount_amount: 20000, description: 'Diskon spesial untuk kelas tematik' },
+  { id: 'f3', code: 'WELCOMEKID', discount_amount: 15000, description: 'Selamat datang untuk member baru' },
+];
+
+const VOUCHER_STYLES = [
+  { color: '#C81E45', icon: 'tag' },
+  { color: '#8B5CF6', icon: 'gift' },
+  { color: '#2DA9E9', icon: 'repeat' },
+  { color: '#30B864', icon: 'percent' },
 ];
 
 const PAKETS = [
@@ -34,7 +42,33 @@ const PAKETS = [
 ];
 
 export default function VoucherScreen({ user }: { user: UserProfile }) {
+  const [vouchers, setVouchers] = useState<VoucherData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isLive, setIsLive] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+
+  const loadVouchers = async () => {
+    setLoading(true);
+    try {
+      const data = await fetchVouchers();
+      if (data.length > 0) {
+        setVouchers(data);
+        setIsLive(true);
+      } else {
+        setVouchers(FALLBACK_VOUCHERS);
+        setIsLive(false);
+      }
+    } catch {
+      setVouchers(FALLBACK_VOUCHERS);
+      setIsLive(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadVouchers();
+  }, []);
 
   const copyCode = (code: string) => {
     if (Platform.OS === 'web') {
@@ -44,6 +78,18 @@ export default function VoucherScreen({ user }: { user: UserProfile }) {
     setTimeout(() => setCopied(null), 2000);
   };
 
+  const handleSelectPaket = (paketName: string, price: number) => {
+    const msg = encodeURIComponent(
+      `Halo Admin Sobat Ceria, saya ${user?.parentName || 'Orang Tua'} ingin mendaftar ${paketName} (Rp ${price.toLocaleString('id-ID')}).`
+    );
+    const url = `https://wa.me/6285712345678?text=${msg}`;
+    if (Platform.OS === 'web') {
+      window.open(url, '_blank');
+    } else {
+      Linking.openURL(url);
+    }
+  };
+
   return (
     <ScrollView
       className="flex-1 bg-[#FAF7F2]"
@@ -51,38 +97,68 @@ export default function VoucherScreen({ user }: { user: UserProfile }) {
       showsVerticalScrollIndicator={false}
     >
       {/* Header */}
-      <View className="mb-6">
-        <Text className="text-xl font-extrabold text-[#132A5E]">Voucher & Paket</Text>
-        <Text className="text-xs text-gray-500 font-medium mt-0.5">Klaim kode promo hemat dan pilih paket bundling sesi kelas</Text>
+      <View className="flex-row items-center justify-between mb-6" style={{ flexWrap: 'wrap', gap: 12 }}>
+        <View>
+          <View className="flex-row items-center gap-2">
+            <Text className="text-xl font-extrabold text-[#132A5E]">Voucher & Paket</Text>
+            {isLive && (
+              <View className="bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                <Text className="text-[10px] font-bold text-emerald-700">{vouchers.length} Promo Aktif</Text>
+              </View>
+            )}
+          </View>
+          <Text className="text-xs text-gray-500 font-medium mt-0.5">Klaim kode promo hemat dan pilih paket bundling sesi kelas</Text>
+        </View>
+        <TouchableOpacity
+          onPress={loadVouchers}
+          className="bg-white border border-[#E2E8F0] px-3.5 py-2 rounded-xl flex-row items-center gap-1.5 shadow-sm"
+        >
+          <Feather name="refresh-cw" size={13} color="#132A5E" />
+          <Text className="text-xs font-bold text-[#132A5E]">Muat Ulang</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Voucher Section */}
       <Text className="text-sm font-extrabold text-[#132A5E] mb-3">Voucher Saya</Text>
-      <View className="flex-row gap-3 mb-8" style={{ flexWrap: 'wrap' }}>
-        {VOUCHERS.map((v) => (
-          <View
-            key={v.code}
-            className="bg-white rounded-2xl border border-[#F1F5F9] shadow-sm p-4 flex-row items-center gap-3.5"
-            style={{ width: '32%', minWidth: 240 }}
-          >
-            <View className="w-11 h-11 rounded-xl items-center justify-center shrink-0" style={{ backgroundColor: `${v.color}1A` }}>
-              <Feather name={v.icon as any} size={20} color={v.color} />
-            </View>
-            <View className="flex-1">
-              <Text className="text-xs font-black text-[#1E293B]" numberOfLines={1}>{v.code}</Text>
-              <Text className="text-[10px] text-gray-500 font-medium mt-0.5">{v.desc}</Text>
-              <Text className="text-xs font-black mt-1" style={{ color: v.color }}>{v.discount}</Text>
-            </View>
-            <TouchableOpacity
-              className="bg-[#C81E45] px-3.5 py-1.5 rounded-full flex-row items-center gap-1 hover:bg-[#9F1239] transition"
-              onPress={() => copyCode(v.code)}
-            >
-              <Feather name={copied === v.code ? 'check' : 'copy'} size={12} color="#FFFFFF" />
-              <Text className="text-white text-[10px] font-bold">{copied === v.code ? 'Tersalin' : 'Salin'}</Text>
-            </TouchableOpacity>
-          </View>
-        ))}
-      </View>
+      {loading ? (
+        <View className="bg-white rounded-2xl border border-[#F1F5F9] p-8 items-center mb-8">
+          <ActivityIndicator size="small" color="#C81E45" />
+          <Text className="text-xs text-gray-400 mt-2">Memuat voucher aktif...</Text>
+        </View>
+      ) : (
+        <View className="flex-row gap-3 mb-8" style={{ flexWrap: 'wrap' }}>
+          {vouchers.map((v, idx) => {
+            const style = VOUCHER_STYLES[idx % VOUCHER_STYLES.length];
+            return (
+              <View
+                key={v.id || v.code}
+                className="bg-white rounded-2xl border border-[#F1F5F9] shadow-sm p-4 flex-row items-center gap-3.5"
+                style={{ width: '32%', minWidth: 240 }}
+              >
+                <View className="w-11 h-11 rounded-xl items-center justify-center shrink-0" style={{ backgroundColor: `${style.color}1A` }}>
+                  <Feather name={style.icon as any} size={20} color={style.color} />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-xs font-black text-[#1E293B]" numberOfLines={1}>{v.code}</Text>
+                  <Text className="text-[10px] text-gray-500 font-medium mt-0.5" numberOfLines={2}>
+                    {v.description || 'Promo spesial Sobat Ceria'}
+                  </Text>
+                  <Text className="text-xs font-black mt-1" style={{ color: style.color }}>
+                    Rp {Number(v.discount_amount || 0).toLocaleString('id-ID')}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  className="bg-[#C81E45] px-3.5 py-1.5 rounded-full flex-row items-center gap-1 hover:bg-[#9F1239] transition"
+                  onPress={() => copyCode(v.code)}
+                >
+                  <Feather name={copied === v.code ? 'check' : 'copy'} size={12} color="#FFFFFF" />
+                  <Text className="text-white text-[10px] font-bold">{copied === v.code ? 'Tersalin' : 'Salin'}</Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </View>
+      )}
 
       {/* Paket Bundling Section */}
       <Text className="text-sm font-extrabold text-[#132A5E] mb-3">Paket Bundling Sesi</Text>
@@ -114,6 +190,7 @@ export default function VoucherScreen({ user }: { user: UserProfile }) {
               ))}
             </View>
             <TouchableOpacity
+              onPress={() => handleSelectPaket(p.name, p.price)}
               className={`py-3 rounded-xl items-center justify-center ${p.popular ? 'bg-white' : 'bg-[#C81E45]'} hover:opacity-90 transition`}
             >
               <Text className={`text-sm font-bold ${p.popular ? 'text-[#C81E45]' : 'text-white'}`}>Pilih Paket</Text>

@@ -163,6 +163,19 @@ export async function uploadCourseImage(file: Blob, originalFileName = 'course.j
 
 // ============ SCREENING RESULTS ============
 
+export interface AdminScreeningData {
+  id: string;
+  childId: string | null;
+  childName: string;
+  category: string;
+  status: string;
+  scoreDate: string;
+  psychologistNotes: string;
+  filledBy: string;
+  reviewStatus: 'pending' | 'verified' | 'rejected';
+  scorePct: number;
+}
+
 export async function fetchScreeningResults(childId?: string): Promise<ScreeningResult[]> {
   let query = supabase.from('screening_results').select('*').order('score_date', { ascending: false });
   if (childId) query = query.eq('child_id', childId);
@@ -172,7 +185,7 @@ export async function fetchScreeningResults(childId?: string): Promise<Screening
 
   return (data || []).map((r) => ({
     id: r.id,
-    childName: '',
+    childName: r.child_name || '',
     category: r.category,
     status: r.status as ScreeningResult['status'],
     scoreDate: new Date(r.score_date).toLocaleDateString('id-ID', {
@@ -184,6 +197,71 @@ export async function fetchScreeningResults(childId?: string): Promise<Screening
   }));
 }
 
+export async function fetchAllScreeningsAdmin(): Promise<AdminScreeningData[]> {
+  const { data, error } = await supabase
+    .from('screening_results')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || []).map((r) => ({
+    id: r.id,
+    childId: r.child_id,
+    childName: r.child_name || 'Ananda',
+    category: r.category,
+    status: r.status,
+    scoreDate: new Date(r.score_date).toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }),
+    psychologistNotes: r.psychologist_notes || '',
+    filledBy: r.filled_by || 'Tim Psikolog Sobat Ceria',
+    reviewStatus: (r.review_status as 'pending' | 'verified' | 'rejected') || 'pending',
+    scorePct: r.score_pct ?? 85,
+  }));
+}
+
+export async function createScreeningResult(payload: {
+  childId?: string | null;
+  childName: string;
+  category: string;
+  status: string;
+  psychologistNotes: string;
+  filledBy?: string;
+  reviewStatus?: 'pending' | 'verified' | 'rejected';
+  scorePct?: number;
+}) {
+  const { error } = await supabase.from('screening_results').insert({
+    child_id: payload.childId || null,
+    child_name: payload.childName.trim(),
+    category: payload.category.trim(),
+    status: payload.status.trim(),
+    psychologist_notes: payload.psychologistNotes.trim(),
+    filled_by: payload.filledBy?.trim() || 'Tim Psikolog Sobat Ceria',
+    review_status: payload.reviewStatus || 'pending',
+    score_pct: payload.scorePct ?? 85,
+  });
+  if (error) throw error;
+}
+
+export async function updateScreeningReviewStatus(
+  id: string,
+  reviewStatus: 'pending' | 'verified' | 'rejected',
+  psychologistNotes?: string
+) {
+  const patch: { review_status: string; psychologist_notes?: string } = { review_status: reviewStatus };
+  if (psychologistNotes !== undefined) patch.psychologist_notes = psychologistNotes;
+  const { error } = await supabase.from('screening_results').update(patch).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteScreeningResult(id: string) {
+  const { error } = await supabase.from('screening_results').delete().eq('id', id);
+  if (error) throw error;
+}
+
 // ============ WORKSHEETS ============
 
 export interface WorksheetData {
@@ -193,6 +271,7 @@ export interface WorksheetData {
   category: string;
   pages: number;
   file_url: string | null;
+  is_active?: boolean;
 }
 
 export async function fetchWorksheets(): Promise<WorksheetData[]> {
@@ -206,6 +285,89 @@ export async function fetchWorksheets(): Promise<WorksheetData[]> {
   return data || [];
 }
 
+export async function fetchAllWorksheetsAdmin(): Promise<WorksheetData[]> {
+  const { data, error } = await supabase
+    .from('worksheets')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return data || [];
+}
+
+export async function createWorksheet(payload: {
+  title: string;
+  age_group: string;
+  category: string;
+  pages: number;
+  file_url?: string | null;
+  is_active?: boolean;
+}) {
+  const { error } = await supabase.from('worksheets').insert({
+    title: payload.title.trim(),
+    age_group: payload.age_group.trim(),
+    category: payload.category.trim(),
+    pages: Number(payload.pages) || 1,
+    file_url: payload.file_url?.trim() || null,
+    is_active: payload.is_active ?? true,
+  });
+  if (error) throw error;
+}
+
+export async function updateWorksheet(
+  id: string,
+  payload: Partial<{
+    title: string;
+    age_group: string;
+    category: string;
+    pages: number;
+    file_url: string | null;
+    is_active: boolean;
+  }>
+) {
+  const patch: {
+    title?: string;
+    age_group?: string;
+    category?: string;
+    pages?: number;
+    file_url?: string | null;
+    is_active?: boolean;
+  } = {};
+  if (payload.title !== undefined) patch.title = payload.title.trim();
+  if (payload.age_group !== undefined) patch.age_group = payload.age_group.trim();
+  if (payload.category !== undefined) patch.category = payload.category.trim();
+  if (payload.pages !== undefined) patch.pages = Number(payload.pages) || 1;
+  if (payload.file_url !== undefined) patch.file_url = payload.file_url ? payload.file_url.trim() : null;
+  if (payload.is_active !== undefined) patch.is_active = payload.is_active;
+
+  const { error } = await supabase.from('worksheets').update(patch).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteWorksheet(id: string) {
+  const { error } = await supabase.from('worksheets').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function uploadWorksheetFile(file: Blob, originalFileName = 'worksheet.pdf'): Promise<string> {
+  const ext = (originalFileName.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf';
+  const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const filePath = `files/${safeName}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from('worksheets')
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType: (file as any).type || (ext === 'pdf' ? 'application/pdf' : `image/${ext}`),
+    });
+
+  if (uploadError) throw uploadError;
+  const { data } = supabase.storage.from('worksheets').getPublicUrl(filePath);
+  if (!data?.publicUrl) throw new Error('Gagal mendapatkan URL publik file worksheet.');
+  return data.publicUrl;
+}
+
 // ============ VOUCHERS ============
 
 export interface VoucherData {
@@ -213,22 +375,79 @@ export interface VoucherData {
   code: string;
   discount_amount: number;
   description: string | null;
+  is_active?: boolean;
 }
 
 export async function fetchVouchers(): Promise<VoucherData[]> {
   const { data, error } = await supabase
     .from('vouchers')
     .select('*')
-    .eq('is_active', true);
+    .eq('is_active', true)
+    .order('created_at', { ascending: false });
 
   if (error) throw error;
   return data || [];
+}
+
+export async function fetchAllVouchersAdmin(): Promise<VoucherData[]> {
+  const { data, error } = await supabase
+    .from('vouchers')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return data || [];
+}
+
+export async function createVoucher(payload: {
+  code: string;
+  discount_amount: number;
+  description?: string;
+  is_active?: boolean;
+}) {
+  const { error } = await supabase.from('vouchers').insert({
+    code: payload.code.trim().toUpperCase(),
+    discount_amount: Number(payload.discount_amount) || 0,
+    description: payload.description?.trim() || '',
+    is_active: payload.is_active ?? true,
+  });
+  if (error) throw error;
+}
+
+export async function updateVoucher(
+  id: string,
+  payload: Partial<{
+    code: string;
+    discount_amount: number;
+    description: string;
+    is_active: boolean;
+  }>
+) {
+  const patch: {
+    code?: string;
+    discount_amount?: number;
+    description?: string;
+    is_active?: boolean;
+  } = {};
+  if (payload.code !== undefined) patch.code = payload.code.trim().toUpperCase();
+  if (payload.discount_amount !== undefined) patch.discount_amount = Number(payload.discount_amount) || 0;
+  if (payload.description !== undefined) patch.description = payload.description.trim();
+  if (payload.is_active !== undefined) patch.is_active = payload.is_active;
+
+  const { error } = await supabase.from('vouchers').update(patch).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteVoucher(id: string) {
+  const { error } = await supabase.from('vouchers').delete().eq('id', id);
+  if (error) throw error;
 }
 
 // ============ ORDERS ============
 
 export interface OrderData {
   id: string;
+  profile_id?: string | null;
   course_id: string | null;
   child_name: string | null;
   whatsapp: string | null;
@@ -254,6 +473,21 @@ export async function fetchOrders(): Promise<OrderData[]> {
   return (data || []) as OrderData[];
 }
 
+export async function fetchAllOrdersAdmin(): Promise<OrderData[]> {
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*, courses(title, category, image)')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return (data || []) as OrderData[];
+}
+
+export async function updateOrderStatus(id: string, status: string) {
+  const { error } = await supabase.from('orders').update({ status }).eq('id', id);
+  if (error) throw error;
+}
+
 export async function createOrder(input: {
   courseId: string;
   childName: string;
@@ -272,6 +506,55 @@ export async function createOrder(input: {
     discount: input.discount,
     total_amount: input.totalAmount,
     status: 'paid',
+  });
+  if (error) throw error;
+}
+
+// ============ CONSULTATIONS (Konsultasi Psikolog) ============
+
+export interface ConsultationData {
+  id: string;
+  profile_id: string | null;
+  parent_name: string;
+  child_name: string;
+  specialist_name: string;
+  specialist_role: string;
+  topic: string;
+  preferred_date: string;
+  whatsapp: string | null;
+  status: string;
+  created_at: string;
+}
+
+export async function fetchConsultations(profileId?: string): Promise<ConsultationData[]> {
+  let query = supabase.from('consultations').select('*').order('created_at', { ascending: false });
+  if (profileId) query = query.eq('profile_id', profileId);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []) as ConsultationData[];
+}
+
+export async function createConsultation(payload: {
+  profileId?: string | null;
+  parentName: string;
+  childName: string;
+  specialistName: string;
+  specialistRole: string;
+  topic: string;
+  preferredDate: string;
+  whatsapp?: string;
+}) {
+  const { error } = await supabase.from('consultations').insert({
+    profile_id: payload.profileId || null,
+    parent_name: payload.parentName.trim(),
+    child_name: payload.childName.trim(),
+    specialist_name: payload.specialistName.trim(),
+    specialist_role: payload.specialistRole.trim(),
+    topic: payload.topic.trim(),
+    preferred_date: payload.preferredDate.trim(),
+    whatsapp: payload.whatsapp?.trim() || null,
+    status: 'scheduled',
   });
   if (error) throw error;
 }
