@@ -849,6 +849,8 @@ export default function App() {
 
                     <View className="relative z-10 max-w-xl">
                       <Text
+                        role="heading"
+                        aria-level={1}
                         className="text-3xl md:text-4xl lg:text-[40px] font-black text-white leading-tight mb-5"
                         style={{ lineHeight: '1.25em' } as any}
                       >
@@ -924,6 +926,8 @@ export default function App() {
 
                   <View className="relative z-10">
                     <Text
+                      role="heading"
+                      aria-level={1}
                       className="text-[22px] sm:text-3xl font-black text-white mb-3"
                       style={{ lineHeight: '1.28em' } as any}
                     >

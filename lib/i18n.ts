@@ -27,9 +27,9 @@ export const LANDING_TEXT = {
       openApp: 'Buka Aplikasi Penuh',
     },
     hero: {
-      title: 'Program Stimulasi Tumbuh Kembang Anak Usia Dini',
+      title: 'Sobat Ceria — Skrining STPPA & Stimulasi Tumbuh Kembang Anak',
       subtitle:
-        'Sobat Ceria Fun Learning menghadirkan kelas belajar sambil bermain yang inklusif berbasis Mindfulness & Family Co-Creation bersama fasilitator profesional.',
+        'Sobat Ceria Fun Learning menghadirkan platform pemantauan tumbuh kembang STPPA dan kelas belajar sambil bermain yang inklusif berbasis Mindfulness & Family Co-Creation bersama fasilitator profesional.',
       btnScreening: 'Buka Aplikasi Screening',
       btnTrial: 'Daftar Kelas Trial',
       badge: 'Dokumentasi Aktivitas Sobat Ceria',
@@ -195,9 +195,9 @@ export const LANDING_TEXT = {
       openApp: 'Open Full App',
     },
     hero: {
-      title: 'Early Childhood Growth & Development Stimulation Program',
+      title: 'Sobat Ceria — Early Childhood Screening & Development Stimulation',
       subtitle:
-        'Sobat Ceria Fun Learning delivers inclusive play-based learning powered by Mindfulness & Family Co-Creation with certified facilitators.',
+        'Sobat Ceria Fun Learning delivers STPPA developmental monitoring and inclusive play-based learning powered by Mindfulness & Family Co-Creation with certified facilitators.',
       btnScreening: 'Open Screening App',
       btnTrial: 'Register Trial Class',
       badge: 'Sobat Ceria Activity Highlights',
@@ -363,7 +363,7 @@ export const LANDING_TEXT = {
       openApp: 'เปิดแอปพลิเคชันเต็มรูปแบบ',
     },
     hero: {
-      title: 'โปรแกรมส่งเสริมพัฒนาการและการเรียนรู้เด็กปฐมวัย',
+      title: 'Sobat Ceria — แพลตฟอร์มคัดกรอง STPPA และส่งเสริมพัฒนาการเด็กปฐมวัย',
       subtitle:
         'Sobat Ceria Fun Learning มอบประสบการณ์เรียนรู้ผ่านการเล่นอย่างทั่วถึง ผสานแนวคิด Mindfulness และ Family Co-Creation ร่วมกับผู้เชี่ยวชาญ',
       btnScreening: 'เปิดแอปคัดกรองพัฒนาการ',
