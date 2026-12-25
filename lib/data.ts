@@ -455,6 +455,8 @@ export interface OrderData {
   discount: number;
   total_amount: number;
   status: string;
+  payment_method?: string | null;
+  payment_proof_url?: string | null;
   created_at: string;
   courses?: { title: string | null; category: string | null; image: string | null } | null;
 }
@@ -488,6 +490,25 @@ export async function updateOrderStatus(id: string, status: string) {
   if (error) throw error;
 }
 
+export async function uploadPaymentProof(file: Blob, originalFileName = 'bukti-bayar.jpg'): Promise<string> {
+  const ext = (originalFileName.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const filePath = `proofs/${safeName}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from('payment-proofs')
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType: (file as any).type || (ext === 'pdf' ? 'application/pdf' : `image/${ext === 'jpg' ? 'jpeg' : ext}`),
+    });
+
+  if (uploadError) throw uploadError;
+  const { data } = supabase.storage.from('payment-proofs').getPublicUrl(filePath);
+  if (!data?.publicUrl) throw new Error('Gagal mendapatkan URL publik bukti pembayaran.');
+  return data.publicUrl;
+}
+
 export async function createOrder(input: {
   courseId: string;
   childName: string;
@@ -495,6 +516,9 @@ export async function createOrder(input: {
   voucherCode: string | null;
   discount: number;
   totalAmount: number;
+  status?: string;
+  paymentMethod?: string;
+  paymentProofUrl?: string | null;
 }) {
   const { data: authData } = await supabase.auth.getUser();
   const { error } = await supabase.from('orders').insert({
@@ -505,7 +529,9 @@ export async function createOrder(input: {
     voucher_code: input.voucherCode,
     discount: input.discount,
     total_amount: input.totalAmount,
-    status: 'paid',
+    status: input.status || 'pending',
+    payment_method: input.paymentMethod || 'Transfer / QRIS',
+    payment_proof_url: input.paymentProofUrl || null,
   });
   if (error) throw error;
 }

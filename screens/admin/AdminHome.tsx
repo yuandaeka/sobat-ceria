@@ -1,9 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Linking } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { UserProfile } from '../../types';
 import { fetchAdminUsersList } from '../../lib/profile';
-import { fetchAllCoursesAdmin, fetchAllOrdersAdmin, fetchAllScreeningsAdmin, OrderData } from '../../lib/data';
+import {
+  fetchAllCoursesAdmin,
+  fetchAllOrdersAdmin,
+  fetchAllScreeningsAdmin,
+  updateOrderStatus,
+  OrderData,
+} from '../../lib/data';
 
 const DAYS = [
   { day: 'Sen', date: '22' },
@@ -51,7 +57,27 @@ export default function AdminHome({
       .catch(() => {});
   }, []);
 
-  const totalRevenue = orders.reduce((acc, o) => acc + Number(o.total_amount || 0), 0);
+  const totalRevenue = orders
+    .filter((o) => o.status === 'paid')
+    .reduce((acc, o) => acc + Number(o.total_amount || 0), 0);
+  const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
+
+  const handleConfirmOrderPaid = async (orderId: string) => {
+    try {
+      await updateOrderStatus(orderId, 'paid');
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: 'paid' } : o)));
+    } catch (e: any) {
+      const msg = e?.message || 'Gagal mengonfirmasi pembayaran.';
+      if (Platform.OS === 'web') window.alert(msg);
+      else alert(msg);
+    }
+  };
+
+  const handleOpenProof = (url: string) => {
+    if (Platform.OS === 'web') window.open(url, '_blank', 'noopener,noreferrer');
+    else Linking.openURL(url).catch(() => {});
+  };
+
   const filteredOrders = orders
     .filter((o) => {
       if (!search.trim()) return true;
@@ -62,9 +88,16 @@ export default function AdminHome({
         o.id.toLowerCase().includes(q)
       );
     })
-    .slice(0, 6);
+    .slice(0, 10);
 
   const notifications = [
+    {
+      title: pendingOrdersCount > 0 ? `${pendingOrdersCount} order menunggu konfirmasi bayar` : 'Semua pembayaran order sudah diverifikasi',
+      waktu: 'Verifikasi Pembayaran',
+      color: '#F59E0B',
+      icon: 'credit-card',
+      target: 'Dashboard',
+    },
     {
       title: pendingUsers > 0 ? `${pendingUsers} pendaftar role menunggu approval` : 'Semua pendaftar role telah ditinjau',
       waktu: 'Live dari Supabase',
@@ -78,13 +111,6 @@ export default function AdminHome({
       color: '#2DA9E9',
       icon: 'activity',
       target: 'Verifikasi Screening',
-    },
-    {
-      title: `${activeCourses} program kelas aktif tampil di web`,
-      waktu: 'Katalog Resmi',
-      color: '#30B864',
-      icon: 'book-open',
-      target: 'Kelola Kelas',
     },
   ];
 
@@ -167,22 +193,22 @@ export default function AdminHome({
           ))}
         </View>
 
-        {/* Order Terbaru */}
+        {/* Order Terbaru & Verifikasi Pembayaran */}
         <View className="flex-row items-center justify-between mb-3">
-          <Text className="text-base font-extrabold text-[#132A5E]">Order Terbaru</Text>
+          <View className="flex-row items-center gap-2">
+            <Text className="text-base font-extrabold text-[#132A5E]">Order &amp; Verifikasi Pembayaran</Text>
+            {pendingOrdersCount > 0 && (
+              <View className="bg-amber-100 px-2.5 py-0.5 rounded-full">
+                <Text className="text-[10px] font-black text-amber-800">{pendingOrdersCount} Menunggu</Text>
+              </View>
+            )}
+          </View>
           <TouchableOpacity onPress={() => onNavigate('Laporan')} className="flex-row items-center gap-1">
             <Text className="text-[#C81E45] text-xs font-bold">Lihat Laporan</Text>
             <Feather name="chevron-right" size={14} color="#C81E45" />
           </TouchableOpacity>
         </View>
         <View className="bg-white rounded-2xl border border-[#F1F5F9] shadow-sm overflow-hidden mb-6">
-          <View className="flex-row items-center px-5 py-3 border-b border-[#F1F5F9]">
-            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '20%' }}>ID Order</Text>
-            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '32%' }}>Program</Text>
-            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '22%' }}>Anak</Text>
-            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '16%' }}>Jumlah</Text>
-            <Text className="text-[10px] font-black text-gray-400 uppercase tracking-wider" style={{ width: '10%' }}>Status</Text>
-          </View>
           {filteredOrders.length === 0 ? (
             <View className="py-8 items-center justify-center">
               <Text className="text-xs text-gray-400 font-medium">
@@ -191,32 +217,51 @@ export default function AdminHome({
             </View>
           ) : (
             filteredOrders.map((o, idx) => {
-              const isHighlight = idx === 0;
+              const isPending = o.status === 'pending';
               return (
                 <View
                   key={o.id}
-                  className={`flex-row items-center px-5 py-3.5 border-b border-[#F1F5F9] ${
-                    isHighlight ? 'bg-[#162E5C] mx-3 my-2 rounded-xl shadow-md' : ''
-                  }`}
+                  className={`flex-row items-center justify-between px-5 py-3.5 ${
+                    idx < filteredOrders.length - 1 ? 'border-b border-[#F1F5F9]' : ''
+                  } ${isPending ? 'bg-amber-50/40' : ''}`}
+                  style={{ flexWrap: 'wrap', gap: 10 }}
                 >
-                  <Text className={`text-xs font-bold ${isHighlight ? 'text-white' : 'text-[#1E293B]'}`} style={{ width: '20%' }}>
-                    #{o.id.slice(0, 6).toUpperCase()}
-                  </Text>
-                  <Text className={`text-xs ${isHighlight ? 'text-white/90' : 'text-gray-500'}`} style={{ width: '32%' }} numberOfLines={1}>
-                    {o.courses?.title || 'Program Kelas'}
-                  </Text>
-                  <Text className={`text-xs ${isHighlight ? 'text-white/90' : 'text-gray-500'}`} style={{ width: '22%' }} numberOfLines={1}>
-                    {o.child_name || '-'}
-                  </Text>
-                  <Text className={`text-xs font-bold ${isHighlight ? 'text-white' : 'text-[#1E293B]'}`} style={{ width: '16%' }}>
-                    Rp {Number(o.total_amount || 0).toLocaleString('id-ID')}
-                  </Text>
-                  <View style={{ width: '10%' }}>
-                    <View className={`self-start px-2 py-0.5 rounded-full ${isHighlight ? 'bg-white/20' : 'bg-emerald-50'}`}>
-                      <Text className={`text-[9px] font-bold uppercase ${isHighlight ? 'text-white' : 'text-emerald-600'}`}>
-                        {o.status || 'paid'}
+                  <View className="flex-1" style={{ minWidth: 200 }}>
+                    <View className="flex-row items-center gap-2">
+                      <Text className="text-xs font-black text-[#132A5E]">#{o.id.slice(0, 6).toUpperCase()}</Text>
+                      <Text className="text-xs font-bold text-[#1E293B]" numberOfLines={1}>
+                        {o.courses?.title || 'Program Kelas'}
                       </Text>
                     </View>
+                    <Text className="text-[11px] text-gray-500 mt-0.5">
+                      Ananda {o.child_name || '-'} • {o.payment_method || 'Transfer / QRIS'} • Rp {Number(o.total_amount || 0).toLocaleString('id-ID')}
+                    </Text>
+                  </View>
+
+                  <View className="flex-row items-center gap-2">
+                    {!!o.payment_proof_url && (
+                      <TouchableOpacity
+                        onPress={() => handleOpenProof(o.payment_proof_url!)}
+                        className="bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl flex-row items-center gap-1"
+                      >
+                        <Feather name="image" size={11} color="#2563EB" />
+                        <Text className="text-[10px] font-bold text-blue-700">Lihat Bukti</Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {isPending ? (
+                      <TouchableOpacity
+                        onPress={() => handleConfirmOrderPaid(o.id)}
+                        className="bg-emerald-600 px-3 py-1.5 rounded-xl flex-row items-center gap-1"
+                      >
+                        <Feather name="check" size={11} color="#FFFFFF" />
+                        <Text className="text-[10px] font-bold text-white">Konfirmasi Lunas</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <View className="bg-emerald-50 px-2.5 py-1 rounded-full">
+                        <Text className="text-[10px] font-bold text-emerald-700 uppercase">Lunas</Text>
+                      </View>
+                    )}
                   </View>
                 </View>
               );

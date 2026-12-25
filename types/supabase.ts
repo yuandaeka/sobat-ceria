@@ -152,6 +152,8 @@ export interface Database {
           discount: number;
           total_amount: number;
           status: string;
+          payment_method: string | null;
+          payment_proof_url: string | null;
           created_at: string;
         };
         Insert: {
@@ -164,6 +166,8 @@ export interface Database {
           discount?: number;
           total_amount?: number;
           status?: string;
+          payment_method?: string | null;
+          payment_proof_url?: string | null;
           created_at?: string;
         };
         Update: {
@@ -176,6 +180,8 @@ export interface Database {
           discount?: number;
           total_amount?: number;
           status?: string;
+          payment_method?: string | null;
+          payment_proof_url?: string | null;
           created_at?: string;
         };
         Relationships: [];
