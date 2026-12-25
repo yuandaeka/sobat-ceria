@@ -14,64 +14,12 @@ import { UserProfile, UserRole, AccountStatus, AdminUserData } from '../../types
 import { ROLES } from '../../lib/roles';
 import { fetchAdminUsersList, updateUserAccountStatus } from '../../lib/profile';
 
-// Fallback data awal jika database Supabase belum ada data pendaftar non-parent
-const INITIAL_MOCK_USERS: AdminUserData[] = [
-  {
-    id: 'mock-1',
-    name: 'Kak Zahra Nurul',
-    email: 'zahra.tutor@gmail.com',
-    phone: '081234567891',
-    role: 'teacher',
-    status: 'pending',
-    createdAt: '2026-11-24T10:00:00Z',
-    details: { specialization: 'Sensory Play & Calistung', education: 'S1 PGPAUD UNJ' },
-  },
-  {
-    id: 'mock-2',
-    name: 'Ahmad Fadhil',
-    email: 'fadhil.volunteer@gmail.com',
-    phone: '085678901234',
-    role: 'volunteer',
-    status: 'pending',
-    createdAt: '2026-11-24T09:30:00Z',
-    details: { city: 'Solo', availability: 'Sabtu & Minggu', occupation: 'Mahasiswa Psikologi' },
-  },
-  {
-    id: 'mock-3',
-    name: 'Klinik Tumbuh Kembang Sehat',
-    email: 'kerjasama@kliniksehat.com',
-    phone: '082199887766',
-    role: 'partner',
-    status: 'pending',
-    createdAt: '2026-11-23T15:20:00Z',
-    details: { brandName: 'Klinik Tumbuh Kembang Sehat', businessType: 'Rujukan Medis & Terapi Wicara' },
-  },
-  {
-    id: 'mock-4',
-    name: 'Bunda Dinda & Arka',
-    email: 'dinda@sobatceria.id',
-    phone: '081298765432',
-    role: 'parent',
-    status: 'active',
-    createdAt: '2026-11-20T08:00:00Z',
-  },
-  {
-    id: 'mock-5',
-    name: 'Kak Rian S.Pd',
-    email: 'rian@sobatceria.id',
-    phone: '081344556677',
-    role: 'teacher',
-    status: 'active',
-    createdAt: '2026-11-18T14:00:00Z',
-    details: { specialization: 'Art & Craft, Mini STEM' },
-  },
-];
-
 type FilterTab = 'all' | 'pending' | 'teacher' | 'volunteer' | 'partner' | 'collaboration' | 'parent';
 
 export default function AdminUserScreen({ user }: { user: UserProfile }) {
-  const [users, setUsers] = useState<AdminUserData[]>(INITIAL_MOCK_USERS);
-  const [loading, setLoading] = useState(false);
+  const [users, setUsers] = useState<AdminUserData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -100,7 +48,7 @@ export default function AdminUserScreen({ user }: { user: UserProfile }) {
       const origin =
         typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
           ? window.location.origin
-          : 'https://sobat-ceria.vercel.app';
+          : 'https://sobatceria.my.id';
 
       const res = await fetch('/api/send-approval-email', {
         method: 'POST',
@@ -130,16 +78,13 @@ export default function AdminUserScreen({ user }: { user: UserProfile }) {
 
   const loadUsers = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const liveUsers = await fetchAdminUsersList();
-      if (liveUsers && liveUsers.length > 0) {
-        // Gabungkan live users dengan mock pendaftar yang statusnya pending untuk preview lengkap
-        const existingIds = new Set(liveUsers.map((u) => u.id));
-        const combined = [...liveUsers, ...INITIAL_MOCK_USERS.filter((m) => !existingIds.has(m.id))];
-        setUsers(combined);
-      }
-    } catch {
-      // jika gagal, tetap gunakan initial data
+      setUsers(liveUsers || []);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Gagal memuat daftar pengguna dari Supabase.');
+      setUsers([]);
     } finally {
       setLoading(false);
     }
@@ -153,9 +98,7 @@ export default function AdminUserScreen({ user }: { user: UserProfile }) {
     setProcessingId(targetUser.id);
     try {
       // Update di Supabase & sinkronkan detail lengkap pelamar
-      if (!targetUser.id.startsWith('mock-')) {
-        await updateUserAccountStatus(targetUser.id, nextStatus, targetUser.role, targetUser);
-      }
+      await updateUserAccountStatus(targetUser.id, nextStatus, targetUser.role, targetUser);
 
       // Update state lokal
       setUsers((prev) =>
@@ -183,7 +126,7 @@ export default function AdminUserScreen({ user }: { user: UserProfile }) {
     const origin =
       typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
         ? window.location.origin
-        : 'https://sobat-ceria.vercel.app';
+        : 'https://sobatceria.my.id';
     const text = encodeURIComponent(
       `Halo Kak ${target.name}! 🎉\n\nSelamat, pendaftaran Anda sebagai *${roleLabel}* di Sobat Ceria telah *DISETUJUI* oleh Admin.\n\nAnda sekarang dapat login ke platform Sobat Ceria di ${origin} untuk mulai mengakses ${accessDesc}.\n\nSalam hangat,\n*Tim Sobat Ceria*`
     );
@@ -195,7 +138,7 @@ export default function AdminUserScreen({ user }: { user: UserProfile }) {
     const accessDesc = getRoleAccessDesc(target.role);
     const subject = encodeURIComponent(`Pendaftaran ${roleLabel} Sobat Ceria Telah Disetujui 🎉`);
     const body = encodeURIComponent(
-      `Halo Kak ${target.name},\n\nSelamat! Pendaftaran Anda sebagai ${roleLabel} di platform Sobat Ceria telah ditinjau dan DISETUJUI oleh Admin.\n\nAnda sekarang dapat login ke akun Sobat Ceria menggunakan email ini (${target.email}) untuk mengakses ${accessDesc}.\n\nJika ada pertanyaan, silakan hubungi tim kami via WhatsApp di 0812-3456-7890.\n\nSelamat bergabung di ekosistem Sobat Ceria!\n\nSalam hangat,\nTim Sobat Ceria`
+      `Halo Kak ${target.name},\n\nSelamat! Pendaftaran Anda sebagai ${roleLabel} di platform Sobat Ceria telah ditinjau dan DISETUJUI oleh Admin.\n\nAnda sekarang dapat login ke akun Sobat Ceria menggunakan email ini (${target.email}) untuk mengakses ${accessDesc}.\n\nJika ada pertanyaan, silakan hubungi tim kami via WhatsApp di +62 858-7633-2598.\n\nSelamat bergabung di ekosistem Sobat Ceria!\n\nSalam hangat,\nTim Sobat Ceria`
     );
     Linking.openURL(`mailto:${target.email}?subject=${subject}&body=${body}`).catch(() => {});
   };
@@ -253,6 +196,13 @@ export default function AdminUserScreen({ user }: { user: UserProfile }) {
           <Text className="text-xs font-bold text-gray-700">Segarkan Data</Text>
         </TouchableOpacity>
       </View>
+
+      {loadError ? (
+        <View className="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 mb-5 flex-row items-center gap-2.5">
+          <Feather name="alert-circle" size={16} color="#E11D48" />
+          <Text className="text-xs text-rose-700 font-semibold flex-1">{loadError}</Text>
+        </View>
+      ) : null}
 
       {/* Metric Cards Banner */}
       <View className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-6">
