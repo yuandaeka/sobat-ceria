@@ -3,7 +3,8 @@ import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native
 import { Feather } from '@expo/vector-icons';
 import { UserProfile } from '../../types';
 import { fetchAdminUsersList } from '../../lib/profile';
-import { fetchAllCoursesAdmin } from '../../lib/data';
+import { fetchAllCoursesAdmin, fetchAllOrdersAdmin, OrderData } from '../../lib/data';
+import { AdminUserData } from '../../types';
 
 type PeriodKey = '6m' | '12m';
 type ChartMetric = 'revenue' | 'orders';
@@ -51,6 +52,8 @@ export default function AdminLaporanScreen({ user }: { user: UserProfile }) {
   const [period, setPeriod] = useState<PeriodKey>('6m');
   const [metric, setMetric] = useState<ChartMetric>('revenue');
   const [selectedIdx, setSelectedIdx] = useState<number>(5);
+  const [liveUsers, setLiveUsers] = useState<AdminUserData[]>([]);
+  const [liveOrders, setLiveOrders] = useState<OrderData[]>([]);
   const [liveUserCounts, setLiveUserCounts] = useState<{
     total: number;
     parent: number;
@@ -65,6 +68,7 @@ export default function AdminLaporanScreen({ user }: { user: UserProfile }) {
     fetchAdminUsersList()
       .then((list) => {
         if (list && list.length > 0) {
+          setLiveUsers(list);
           setLiveUserCounts({
             total: list.length,
             parent: list.filter((u) => u.role === 'parent').length,
@@ -82,20 +86,92 @@ export default function AdminLaporanScreen({ user }: { user: UserProfile }) {
         if (courses) setLiveClassCount(courses.filter((c) => c.isActive).length);
       })
       .catch(() => {});
+
+    fetchAllOrdersAdmin()
+      .then((orders) => {
+        if (orders) setLiveOrders(orders);
+      })
+      .catch(() => {});
   }, []);
 
-  const chartData = period === '6m' ? DATA_6M : DATA_12M;
+  const hasLiveOrders = liveOrders.length > 0;
+
+  // Bangun seri bulanan 6 / 12 bulan dari tabel orders & profiles jika sudah ada order riil
+  const chartData = useMemo<MonthlyPoint[]>(() => {
+    if (!hasLiveOrders) {
+      return period === '6m' ? DATA_6M : DATA_12M;
+    }
+    const count = period === '6m' ? 6 : 12;
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const now = new Date();
+    const buckets: { key: string; bulan: string; revenueRp: number; orders: number; users: number }[] = [];
+    for (let i = count - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      buckets.push({ key, bulan: monthNames[d.getMonth()], revenueRp: 0, orders: 0, users: 0 });
+    }
+    const map = new Map(buckets.map((b) => [b.key, b]));
+    for (const o of liveOrders) {
+      if (!o.created_at) continue;
+      const d = new Date(o.created_at);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const b = map.get(key);
+      if (b) {
+        b.orders += 1;
+        b.revenueRp += Number(o.total_amount || 0);
+      }
+    }
+    for (const u of liveUsers) {
+      if (!u.createdAt) continue;
+      const d = new Date(u.createdAt);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const b = map.get(key);
+      if (b) b.users += 1;
+    }
+    const maxRevM = Math.max(0.5, ...buckets.map((b) => b.revenueRp / 1_000_000));
+    return buckets.map((b) => {
+      const revM = Number((b.revenueRp / 1_000_000).toFixed(2));
+      return {
+        bulan: b.bulan,
+        revenue: revM,
+        target: Number(Math.max(revM * 0.9, maxRevM * 0.7).toFixed(2)),
+        orders: b.orders,
+        users: b.users,
+      };
+    });
+  }, [hasLiveOrders, liveOrders, liveUsers, period]);
+
+  const topClasses = useMemo(() => {
+    if (!hasLiveOrders) return TOP_CLASSES;
+    const palette = ['#C81E45', '#2DA9E9', '#F77712', '#5A3B8B', '#30B864'];
+    const map = new Map<string, { nama: string; kategori: string; order: number; revenue: number }>();
+    for (const o of liveOrders) {
+      const nama = o.courses?.title || 'Program Kelas Sobat Ceria';
+      const kategori = o.courses?.category || 'Stimulasi';
+      const curr = map.get(nama) || { nama, kategori, order: 0, revenue: 0 };
+      curr.order += 1;
+      curr.revenue += Number(o.total_amount || 0);
+      map.set(nama, curr);
+    }
+    return Array.from(map.values())
+      .sort((a, b) => b.order - a.order)
+      .slice(0, 6)
+      .map((item, idx) => ({ ...item, color: palette[idx % palette.length] }));
+  }, [hasLiveOrders, liveOrders]);
+
   const activeIdx = Math.min(selectedIdx, chartData.length - 1);
   const activePoint = chartData[activeIdx];
   const prevPoint = activeIdx > 0 ? chartData[activeIdx - 1] : null;
 
   const maxValue = useMemo(() => {
     if (metric === 'revenue') {
-      const m = Math.max(...chartData.map((d) => Math.max(d.revenue, d.target)));
-      return Math.ceil(m / 5) * 5; // kelipatan 5 juta (mis. 25)
+      const m = Math.max(0.5, ...chartData.map((d) => Math.max(d.revenue, d.target)));
+      if (m <= 5) return Math.max(1, Math.ceil(m));
+      return Math.ceil(m / 5) * 5;
     }
-    const m = Math.max(...chartData.map((d) => d.orders));
-    return Math.ceil(m / 50) * 50; // kelipatan 50 order (mis. 350)
+    const m = Math.max(1, ...chartData.map((d) => d.orders));
+    if (m <= 20) return Math.ceil(m / 5) * 5;
+    return Math.ceil(m / 50) * 50;
   }, [chartData, metric]);
 
   const yTicks = useMemo(() => {
@@ -110,10 +186,10 @@ export default function AdminLaporanScreen({ user }: { user: UserProfile }) {
   }, [chartData]);
 
   const growthPct = useMemo(() => {
-    if (!prevPoint) return 12.4;
+    if (!prevPoint) return 0;
     const curr = metric === 'revenue' ? activePoint.revenue : activePoint.orders;
     const prev = metric === 'revenue' ? prevPoint.revenue : prevPoint.orders;
-    if (prev === 0) return 0;
+    if (prev === 0) return curr > 0 ? 100 : 0;
     return Number((((curr - prev) / prev) * 100).toFixed(1));
   }, [activePoint, prevPoint, metric]);
 
@@ -137,11 +213,32 @@ export default function AdminLaporanScreen({ user }: { user: UserProfile }) {
     return { items, sum };
   }, [liveUserCounts]);
 
-  const totalTopOrders = TOP_CLASSES.reduce((acc, k) => acc + k.order, 0);
+  const totalTopOrders = Math.max(1, topClasses.reduce((acc, k) => acc + k.order, 0));
 
   const handlePeriodChange = (next: PeriodKey) => {
     setPeriod(next);
-    setSelectedIdx(next === '6m' ? DATA_6M.length - 1 : DATA_12M.length - 1);
+    setSelectedIdx(next === '6m' ? 5 : 11);
+  };
+
+  const handleExportCsv = () => {
+    if (Platform.OS !== 'web') {
+      alert('Export CSV tersedia pada versi web Admin Sobat Ceria.');
+      return;
+    }
+    const rows: string[] = [
+      'Bulan,Pendapatan (Rp),Jumlah Order,Pengguna Baru',
+      ...chartData.map((d) => `${d.bulan},${Math.round(d.revenue * 1_000_000)},${d.orders},${d.users}`),
+      '',
+      'Kelas Terlaris,Kategori,Total Order,Kontribusi Pendapatan (Rp)',
+      ...topClasses.map((k) => `"${k.nama}","${k.kategori}",${k.order},${Math.round(k.revenue)}`),
+    ];
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `laporan-sobat-ceria-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   // Hitung titik polyline SVG untuk tren mulus pada mode Web
@@ -155,11 +252,13 @@ export default function AdminLaporanScreen({ user }: { user: UserProfile }) {
     });
   }, [chartData, metric, maxValue]);
 
+  const avgPerOrder = activePoint.orders > 0 ? Math.round((activePoint.revenue * 1_000_000) / activePoint.orders) : 0;
+
   const kpiCards = [
     {
       label: `Pendapatan (${activePoint.bulan})`,
       value: formatRupiah(activePoint.revenue * 1_000_000),
-      sub: `Akumulasi ${period === '6m' ? '6 bln' : '12 bln'}: Rp ${periodTotals.rev.toFixed(1)} jt`,
+      sub: `Akumulasi ${period === '6m' ? '6 bln' : '12 bln'}: Rp ${periodTotals.rev.toFixed(2)} jt`,
       trend: `${growthPct >= 0 ? '+' : ''}${growthPct}%`,
       positive: growthPct >= 0,
       icon: 'dollar-sign',
@@ -168,8 +267,8 @@ export default function AdminLaporanScreen({ user }: { user: UserProfile }) {
     {
       label: `Order Kelas (${activePoint.bulan})`,
       value: `${activePoint.orders} order`,
-      sub: `Rata-rata Rp ${Math.round((activePoint.revenue * 1_000_000) / activePoint.orders).toLocaleString('id-ID')}/order`,
-      trend: '+14.2%',
+      sub: avgPerOrder > 0 ? `Rata-rata Rp ${avgPerOrder.toLocaleString('id-ID')}/order` : `Total ${periodTotals.ord} order periode ini`,
+      trend: hasLiveOrders ? 'Live DB' : '+14.2%',
       positive: true,
       icon: 'shopping-bag',
       color: '#C81E45',
@@ -178,16 +277,16 @@ export default function AdminLaporanScreen({ user }: { user: UserProfile }) {
       label: 'Pengguna Terdaftar',
       value: liveUserCounts ? `${liveUserCounts.total} akun` : `${activePoint.users} user`,
       sub: liveClassCount !== null ? `${liveClassCount} program kelas aktif` : 'Pertumbuhan organik stabil',
-      trend: '+18.5%',
+      trend: 'Live DB',
       positive: true,
       icon: 'users',
       color: '#2DA9E9',
     },
     {
-      label: 'Retensi & Repeat Order',
-      value: '94.2%',
-      sub: 'Kepuasan orang tua 4.9 / 5.0',
-      trend: '+2.4%',
+      label: 'Total Order Masuk',
+      value: hasLiveOrders ? `${liveOrders.length} order` : '94.2%',
+      sub: hasLiveOrders ? `${liveOrders.filter((o) => o.status === 'paid').length} lunas terverifikasi` : 'Kepuasan orang tua 4.9 / 5.0',
+      trend: hasLiveOrders ? 'Live DB' : '+2.4%',
       positive: true,
       icon: 'award',
       color: '#5A3B8B',
@@ -214,8 +313,10 @@ export default function AdminLaporanScreen({ user }: { user: UserProfile }) {
               </Text>
             </View>
             <View className="flex-row items-center gap-1">
-              <View className="w-2 h-2 rounded-full bg-emerald-500" />
-              <Text className="text-[10px] font-bold text-emerald-700">Live Sync</Text>
+              <View className={`w-2 h-2 rounded-full ${hasLiveOrders ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              <Text className={`text-[10px] font-bold ${hasLiveOrders ? 'text-emerald-700' : 'text-amber-700'}`}>
+                {hasLiveOrders ? 'Live Orders Supabase' : 'User Live • Order Simulasi'}
+              </Text>
             </View>
           </View>
           <Text className="text-2xl font-black text-[#132A5E]">Laporan & Analitik</Text>
@@ -224,25 +325,34 @@ export default function AdminLaporanScreen({ user }: { user: UserProfile }) {
           </Text>
         </View>
 
-        {/* Period Filter */}
-        <View className="flex-row items-center bg-white border border-gray-200/80 rounded-2xl p-1 shadow-xs">
-          {[
-            { key: '6m' as PeriodKey, label: '6 Bulan Terakhir' },
-            { key: '12m' as PeriodKey, label: '12 Bulan' },
-          ].map((item) => {
-            const active = period === item.key;
-            return (
-              <TouchableOpacity
-                key={item.key}
-                onPress={() => handlePeriodChange(item.key)}
-                className={`px-3.5 py-2 rounded-xl transition ${active ? 'bg-[#132A5E]' : ''}`}
-              >
-                <Text className={`text-xs font-extrabold ${active ? 'text-white' : 'text-gray-500'}`}>
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+        {/* Period Filter + Export CSV */}
+        <View className="flex-row items-center gap-2.5 flex-wrap">
+          <TouchableOpacity
+            onPress={handleExportCsv}
+            className="bg-[#C81E45] px-4 py-2.5 rounded-2xl flex-row items-center gap-1.5 shadow-sm hover:bg-[#9F1239] transition"
+          >
+            <Feather name="download" size={13} color="#FFFFFF" />
+            <Text className="text-white text-xs font-extrabold">Export CSV</Text>
+          </TouchableOpacity>
+          <View className="flex-row items-center bg-white border border-gray-200/80 rounded-2xl p-1 shadow-xs">
+            {[
+              { key: '6m' as PeriodKey, label: '6 Bulan Terakhir' },
+              { key: '12m' as PeriodKey, label: '12 Bulan' },
+            ].map((item) => {
+              const active = period === item.key;
+              return (
+                <TouchableOpacity
+                  key={item.key}
+                  onPress={() => handlePeriodChange(item.key)}
+                  className={`px-3.5 py-2 rounded-xl transition ${active ? 'bg-[#132A5E]' : ''}`}
+                >
+                  <Text className={`text-xs font-extrabold ${active ? 'text-white' : 'text-gray-500'}`}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
       </View>
 
@@ -533,9 +643,9 @@ export default function AdminLaporanScreen({ user }: { user: UserProfile }) {
           </View>
 
           <View className="flex-col gap-4">
-            {TOP_CLASSES.map((k, idx) => {
+            {topClasses.map((k, idx) => {
               const sharePct = Math.round((k.order / totalTopOrders) * 100);
-              const barPct = Math.round((k.order / TOP_CLASSES[0].order) * 100);
+              const barPct = Math.round((k.order / Math.max(1, topClasses[0]?.order || 1)) * 100);
               return (
                 <View key={k.nama} className="flex-row items-center gap-3.5">
                   <View
@@ -673,7 +783,7 @@ export default function AdminLaporanScreen({ user }: { user: UserProfile }) {
               <Text className="text-xs font-extrabold text-[#132A5E]">Pertumbuhan Positif</Text>
               <Text className="text-[11px] text-gray-500 font-medium">
                 Target pendapatan bulan {activePoint.bulan} tercapai{' '}
-                {Math.round((activePoint.revenue / activePoint.target) * 100)}%.
+                {activePoint.target > 0 ? Math.round((activePoint.revenue / activePoint.target) * 100) : 0}%.
               </Text>
             </View>
           </View>
