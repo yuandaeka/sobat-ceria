@@ -23,7 +23,7 @@ export default function PartnerProgramScreen({ user }: { user: UserProfile }) {
     const msg = encodeURIComponent(
       `Halo Tim Kemitraan Sobat Ceria, saya ${user?.parentName || 'Mitra'} ingin berdiskusi lebih lanjut mengenai program ${programName}.`
     );
-    const url = `https://wa.me/6285712345678?text=${msg}`;
+    const url = `https://wa.me/6285876332598?text=${msg}`;
     if (Platform.OS === 'web') window.open(url, '_blank');
     else Linking.openURL(url);
   };

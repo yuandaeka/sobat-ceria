@@ -36,7 +36,7 @@ module.exports = async function handler(req, res) {
     const name = (body.name || 'Sobat Ceria').trim();
     const roleLabel = (body.roleLabel || 'Anggota').trim();
     const accessDesc = (body.accessDesc || 'dashboard Sobat Ceria').trim();
-    const platformUrl = (body.platformUrl || 'https://sobat-ceria.vercel.app').trim();
+    const platformUrl = (body.platformUrl || 'https://sobatceria.my.id').trim();
 
     if (!to || !to.includes('@')) {
       return res.status(400).json({ ok: false, error: 'Alamat email tujuan tidak valid.' });
@@ -58,7 +58,7 @@ module.exports = async function handler(req, res) {
       '',
       `Anda sekarang dapat login menggunakan email ini (${to}) di ${platformUrl} untuk mengakses ${accessDesc}.`,
       '',
-      'Jika ada pertanyaan, silakan hubungi tim kami via WhatsApp di 085879571393 atau balas email ini.',
+      'Jika ada pertanyaan, silakan hubungi tim kami via WhatsApp di +62 858-7633-2598 atau balas email ini.',
       '',
       'Selamat bergabung di ekosistem Sobat Ceria!',
       '',

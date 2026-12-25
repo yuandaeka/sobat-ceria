@@ -82,7 +82,7 @@ export default function VoucherScreen({ user }: { user: UserProfile }) {
     const msg = encodeURIComponent(
       `Halo Admin Sobat Ceria, saya ${user?.parentName || 'Orang Tua'} ingin mendaftar ${paketName} (Rp ${price.toLocaleString('id-ID')}).`
     );
-    const url = `https://wa.me/6285712345678?text=${msg}`;
+    const url = `https://wa.me/6285876332598?text=${msg}`;
     if (Platform.OS === 'web') {
       window.open(url, '_blank');
     } else {

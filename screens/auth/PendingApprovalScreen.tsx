@@ -28,7 +28,7 @@ export default function PendingApprovalScreen({
     const text = encodeURIComponent(
       `Halo Admin Sobat Ceria, saya ${user.parentName} (${user.email}). Saya ingin menanyakan status verifikasi akun pendaftaran saya sebagai ${roleMeta?.label || user.role}. Terima kasih!`
     );
-    Linking.openURL(`https://wa.me/6281290000000?text=${text}`).catch(() => {});
+    Linking.openURL(`https://wa.me/6285876332598?text=${text}`).catch(() => {});
   };
 
   const checkStatusSilently = async () => {
