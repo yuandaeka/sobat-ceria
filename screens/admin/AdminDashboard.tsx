@@ -9,6 +9,7 @@ import AdminVoucherScreen from './AdminVoucherScreen';
 import AdminWorksheetScreen from './AdminWorksheetScreen';
 import AdminScreeningScreen from './AdminScreeningScreen';
 import AdminUserScreen from './AdminUserScreen';
+import AdminOperasionalScreen from './AdminOperasionalScreen';
 import AdminLaporanScreen from './AdminLaporanScreen';
 
 const logoImg = require('../../assets/sobatceria.png');
@@ -20,6 +21,7 @@ const NAV = [
   { key: 'Kelola Worksheet', label: 'Kelola Worksheet', icon: 'file-text' },
   { key: 'Verifikasi Screening', label: 'Verifikasi Screening', icon: 'activity' },
   { key: 'Kelola Pengguna', label: 'Kelola Pengguna', icon: 'users' },
+  { key: 'Operasional & ACC', label: 'Operasional & ACC', icon: 'check-square' },
   { key: 'Laporan', label: 'Laporan', icon: 'bar-chart-2' },
 ];
 
@@ -55,6 +57,8 @@ export default function AdminDashboard({ user, onLogout }: AdminDashboardProps) 
         return <AdminScreeningScreen user={user} />;
       case 'Kelola Pengguna':
         return <AdminUserScreen user={user} />;
+      case 'Operasional & ACC':
+        return <AdminOperasionalScreen user={user} />;
       case 'Laporan':
         return <AdminLaporanScreen user={user} />;
       default:

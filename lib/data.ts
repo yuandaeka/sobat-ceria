@@ -585,6 +585,16 @@ export async function createConsultation(payload: {
   if (error) throw error;
 }
 
+export async function updateConsultationStatus(id: string, status: string) {
+  const { error } = await supabase.from('consultations').update({ status }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteConsultation(id: string) {
+  const { error } = await supabase.from('consultations').delete().eq('id', id);
+  if (error) throw error;
+}
+
 // ============ TEACHER: SCHEDULES, ATTENDANCE & STUDENTS ============
 
 export interface TeachingScheduleData {
